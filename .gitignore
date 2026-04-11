@@ -1,0 +1,30 @@
+# ---- Environment files --------------------------------------
+.env
+config/.env.prod
+
+# ---- Python -------------------------------------------------
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+venv/
+.venv/
+*.egg-info/
+dist/
+build/
+
+# ---- Data / cache -------------------------------------------
+data/
+ml_models/trained_models/*.pkl
+
+# ---- Node / Frontend ----------------------------------------
+frontend/node_modules/
+frontend/.env
+frontend/build/
+
+# ---- IDE / OS -----------------------------------------------
+.idea/
+.vscode/
+*.DS_Store
+Thumbs.db
