@@ -31,8 +31,12 @@ log = logging.getLogger(__name__)
 # Silence FastF1's internal loggers — they are noisy and duplicate our output.
 # propagate=False prevents FastF1 warnings from also firing through the root
 # handler (which would print every message twice with different formats).
+# requests_cache is also silenced: FastF1 uses it internally and it emits 429
+# "using cached response" warnings on every Jolpica revalidation attempt —
+# the data is served from cache anyway so these are harmless noise.
 for _ff1_logger in ("fastf1", "fastf1.core", "fastf1.req", "fastf1._api",
-                    "fastf1.logger", "fastf1.ergast"):
+                    "fastf1.logger", "fastf1.ergast",
+                    "requests_cache", "requests_cache.session"):
     _l = logging.getLogger(_ff1_logger)
     _l.setLevel(logging.ERROR)   # suppress routine warnings (no-lap-data, accuracy checks)
     _l.propagate = False          # prevent double-printing via root handler
@@ -203,6 +207,13 @@ def jolpica_get(url: str, retries: int = 3) -> Optional[dict]:
             resp = requests.get(url, timeout=15)
             if resp.status_code == 200:
                 return resp.json()
+            if resp.status_code == 429:
+                # Rate limited — back off much longer before retrying
+                wait = 30 * (attempt + 1)
+                log.warning("    Jolpica rate limit (429) — waiting %ds (retry %d/%d) …",
+                            wait, attempt + 1, retries)
+                time.sleep(wait)
+                continue
             log.debug("    Jolpica %s → HTTP %d", url, resp.status_code)
         except requests.RequestException as exc:
             log.debug("    Jolpica request error (attempt %d): %s", attempt + 1, exc)

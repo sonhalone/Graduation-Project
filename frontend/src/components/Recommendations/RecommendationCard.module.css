@@ -1,0 +1,31 @@
+.card {
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.type { font-weight: 700; font-size: var(--font-size-md); }
+.confidence { font-size: var(--font-size-sm); color: var(--color-text-muted); font-family: var(--font-mono); }
+
+.confidenceBar {
+  height: 4px;
+  background: var(--color-border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.confidenceFill { height: 100%; border-radius: 2px; transition: width 0.4s ease; }
+
+.reasoning { font-size: var(--font-size-sm); color: var(--color-text-muted); line-height: 1.5; }
+
+.detail { font-size: var(--font-size-sm); display: flex; align-items: center; gap: 6px; }

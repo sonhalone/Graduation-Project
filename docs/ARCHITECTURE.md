@@ -52,12 +52,14 @@ The UI is a single-page application organized by feature domain.
 
 | Component | Responsibility |
 |-----------|---------------|
-| `LapTimePredictor/` | Form input for parameters (driver, tire, fuel, temp); displays predicted lap time + confidence chart |
-| `StrategySimulator/` | Race scenario config; pit-stop timeline; one-stop vs two-stop comparison chart |
+| `LapTimePredictor/` | **Circuit selector** (24 circuits) + driver, tire, fuel, temp inputs; displays predicted lap time + confidence chart |
+| `StrategySimulator/` | **Circuit selector** + season year + driver, tire, fuel, temperature inputs; simulates all strategy types; pit-stop timeline + race time comparison chart |
 | `RankingSystem/` | Driver / constructor leaderboards with filters and detailed stat panels |
-| `TelemetryViewer/` | Speed, throttle/brake traces, tire data — interactive Plotly charts |
+| `TelemetryViewer/` | **Circuit selector** + season year + driver, lap inputs; speed, throttle/brake traces, tire data — interactive Plotly charts; driver comparison overlay |
 | `Recommendations/` | Cards showing AI-generated tire compound and pit-lap suggestions |
 | `Common/` | Shared UI primitives: Button, Modal, Loading spinner, ErrorBoundary |
+
+**Circuit selection:** All three primary analysis components (`LapTimePredictor`, `StrategySimulator`, `TelemetryViewer`) expose a circuit dropdown populated from the `CIRCUITS` constant (24 F1 circuits) alongside a season year selector. This replaces raw `session_id` inputs for user-facing features.
 
 **State management:** React Context (`AuthContext`, `AppContext`). No external state library.
 
@@ -168,9 +170,9 @@ Data is cached locally at `data/cache/` to avoid redundant API calls.
 ## Request Lifecycle: Lap Time Prediction
 
 ```
-1.  User fills LapTimeForm (driver, tire compound, lap number, fuel load, temp)
+1.  User fills LapTimeForm (circuit, driver, tire compound, lap number, fuel load, temp)
 2.  Frontend validates fields locally
-3.  POST /api/v1/lap-times  { driver_id, tire_compound, lap, fuel_kg, track_temp }
+3.  POST /api/v1/lap-times  { circuit_id, driver_code, tire_compound, lap_number, fuel_load_kg, track_temp_c }
 4.  FastAPI router → LapTimeEndpoint handler
 5.  Pydantic LapTimeRequest schema validates & coerces types
 6.  LapTimeService.predict(request) called
@@ -180,6 +182,35 @@ Data is cached locally at `data/cache/` to avoid redundant API calls.
 10. Service formats response: { predicted_time, confidence_interval, comparable_laps }
 11. JSON response → Frontend
 12. LapTimeChart renders prediction with historical reference lines
+```
+
+## Request Lifecycle: Strategy Simulation
+
+```
+1.  User fills StrategyForm (circuit, season year, driver, starting compound, laps, fuel, temps)
+2.  Frontend validates fields locally
+3.  POST /api/v1/strategies/simulate  { circuit_id, year, driver_code, total_laps, starting_compound, fuel_load_kg, track_temp_c, air_temp_c }
+4.  FastAPI router → StrategyEndpoint handler
+5.  Pydantic StrategySimulateRequest schema validates
+6.  StrategyService.simulate(request) called
+7.  StrategyClassifier recommends optimal strategy type based on conditions
+8.  For each strategy type (ONE_STOP, TWO_STOP, THREE_STOP): tire degradation model + pit window calc
+9.  Strategies sorted by projected total race time; recommended strategy flagged
+10. StrategySimulateResponse { driver_code, circuit_id, year, strategies[], recommended_strategy }
+11. JSON response → Frontend
+12. StrategyTimeline renders recommended stint breakdown; ComparisonChart shows all options
+```
+
+## Request Lifecycle: Telemetry
+
+```
+1.  User selects circuit, season year, driver, lap number, channels in DataSelector
+2.  GET /api/v1/telemetry?circuit_id=monza&year=2024&driver_id=VER&lap_number=12&channels=speed,throttle
+3.  Endpoint resolves circuit_id + year → session_id via sessions table lookup
+4.  TelemetryService fetches lap record then high-frequency telemetry rows
+5.  Channel filter applied if channels param provided
+6.  TelemetryResponse { session_id, year, circuit_name, lap, telemetry[] } → Frontend
+7.  TelemetryChart renders selected channels as multi-axis Plotly traces
 ```
 
 ---

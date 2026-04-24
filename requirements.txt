@@ -1,50 +1,46 @@
 # =============================================================
-# F1-Strategy-Sim — Python Dependencies
+# F1-Strategy-Sim - Python Dependencies
 # Install with: pip install -r requirements.txt
+# Python 3.9+ required; 3.11 or 3.12 recommended
 # =============================================================
 
 # ---- API server ---------------------------------------------
-fastapi==0.111.0
-uvicorn[standard]==0.29.0
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0
 
 # ---- Database -----------------------------------------------
-sqlalchemy==2.0.30
-psycopg2-binary==2.9.9
-alembic==1.13.1
+sqlalchemy>=2.0.30
+psycopg2-binary>=2.9.9
+alembic>=1.13.1
 
 # ---- Validation ---------------------------------------------
-pydantic==2.7.1
-pydantic-settings==2.2.1
+pydantic>=2.7.1
+pydantic-settings>=2.2.1
 
 # ---- Environment --------------------------------------------
-python-dotenv==1.0.1
+python-dotenv>=1.0.1
 
 # ---- F1 data ------------------------------------------------
-fastf1==3.3.4
+fastf1>=3.3.4
 
 # ---- Data processing ----------------------------------------
-pandas==2.2.2
-numpy==1.26.4
+pandas>=2.2.2
+numpy>=2.0.0
 
 # ---- ML -----------------------------------------------------
-scikit-learn==1.4.2
-xgboost==2.0.3
-scipy==1.13.0
-joblib==1.4.2
+scikit-learn>=1.5.0
+xgboost>=2.1.0
+scipy>=1.14.0
+joblib>=1.4.2
 
 # ---- Auth ---------------------------------------------------
-python-jose[cryptography]==3.3.0
-passlib[bcrypt]==1.7.4
+python-jose[cryptography]>=3.3.0
+passlib[bcrypt]>=1.7.4
 
 # ---- HTTP clients -------------------------------------------
-httpx==0.27.0
-requests==2.32.3
+httpx>=0.27.0
+requests>=2.32.3
 
 # ---- Testing ------------------------------------------------
-pytest==8.2.0
-pytest-asyncio==0.23.6
-httpx==0.27.0
-
-# ---- Dev / linting (optional) -------------------------------
-# ruff==0.4.4
-# black==24.4.2
+pytest>=8.2.0
+pytest-asyncio>=0.23.6

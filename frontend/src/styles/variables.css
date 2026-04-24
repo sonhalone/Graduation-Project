@@ -1,0 +1,79 @@
+:root {
+  /* ── Brand ── */
+  --color-primary: #e10600;
+  --color-primary-dark: #b30500;
+  --color-primary-light: #ff2d29;
+  --color-primary-glow: rgba(225, 6, 0, 0.08);
+
+  /* ── Background scale — warm cream / editorial ── */
+  --color-bg: #f0ebe3;
+  --color-surface: #faf8f4;
+  --color-surface-2: #ede7de;
+  --color-surface-3: #e4ddd4;
+
+  /* ── Borders ── */
+  --color-border: #d6cec4;
+  --color-border-bright: #c4bbb0;
+
+  /* ── Text — warm dark ── */
+  --color-text: #1a1614;
+  --color-text-sub: #44403a;
+  --color-text-muted: #7a726a;
+  --color-text-dim: #b0a89e;
+
+  /* ── Accent — amber/gold ── */
+  --color-accent: #d97706;
+  --color-accent-dim: rgba(217, 119, 6, 0.1);
+
+  /* ── Tire compound colors ── */
+  --tire-soft: #e53935;
+  --tire-medium: #d97706;
+  --tire-hard: #1a1614;
+  --tire-inter: #2e7d32;
+  --tire-wet: #1565c0;
+
+  /* ── Status ── */
+  --color-success: #2e7d32;
+  --color-warning: #d97706;
+  --color-error: #c62828;
+  --color-info: #1565c0;
+
+  /* ── Spacing ── */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 36px;
+  --space-2xl: 56px;
+
+  /* ── Radius — precision / angular ── */
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+
+  /* ── Typography ── */
+  --font-display: 'Rajdhani', 'Arial Narrow', sans-serif;
+  --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', monospace;
+
+  --font-size-xs: 11px;
+  --font-size-sm: 13px;
+  --font-size-md: 15px;
+  --font-size-lg: 18px;
+  --font-size-xl: 22px;
+  --font-size-2xl: 28px;
+
+  /* ── Layout ── */
+  --sidebar-width: 210px;
+  --header-height: 56px;
+
+  /* ── Effects — light shadows ── */
+  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.07);
+  --glow-red: 0 0 20px rgba(225, 6, 0, 0.18);
+
+  /* ── Transitions ── */
+  --transition: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+}

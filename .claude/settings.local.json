@@ -1,7 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Bash(dir C:\\\\WorkSpace\\\\Graduation-Project\\\\docs:*)"
+      "Bash(dir C:\\\\WorkSpace\\\\Graduation-Project\\\\docs:*)",
+      "Bash(PGPASSWORD=Shalone_0479 /c/Program Files/PostgreSQL/18/bin/psql.exe:*)"
     ]
   }
 }
