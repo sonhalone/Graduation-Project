@@ -111,7 +111,11 @@ def upsert_driver(cur, driver_code: str, full_name: Optional[str],
         INSERT INTO drivers (driver_code, full_name, nationality, constructor_id, active)
         VALUES (%s, %s, %s, %s, TRUE)
         ON CONFLICT (driver_code) DO UPDATE
-            SET full_name      = COALESCE(EXCLUDED.full_name,      drivers.full_name),
+            SET full_name      = CASE
+                                     WHEN char_length(EXCLUDED.full_name) > 3
+                                     THEN EXCLUDED.full_name
+                                     ELSE drivers.full_name
+                                 END,
                 nationality    = COALESCE(EXCLUDED.nationality,    drivers.nationality),
                 constructor_id = COALESCE(EXCLUDED.constructor_id, drivers.constructor_id),
                 active         = TRUE
@@ -706,33 +710,108 @@ def _process_fastf1_session(conn, year: int, event,
         # ---- Telemetry (opt-in) ----
         if include_telemetry:
             tel_rows = []
-            for _, lap in laps_df.iterrows():
+
+            # Access car_data once.  FastF1 raises DataNotLoadedError when the
+            # CDN download failed silently — catch it so we can skip gracefully.
+            try:
+                _car_data = session.car_data   # dict: car_number_str -> CarData
+                _pos_data = session.pos_data   # dict: car_number_str -> PosData
+                _car_keys = set(_car_data.keys())
+            except Exception as exc:
+                _car_data = {}
+                _pos_data = {}
+                _car_keys = set()
+                log.info("      Car telemetry not available for this session: %s", exc)
+
+            if _car_keys:
+                log.debug("      Car data streams: %s", sorted(_car_keys))
+
+            for i in range(len(laps_df)):
+                lap = laps_df.iloc[i]
                 drv_id = driver_id_map.get(lap["Driver"])
                 if drv_id is None:
                     continue
-                lap_id = lap_id_map.get((drv_id, int(lap["LapNumber"])))
+                lap_num = safe_int(lap["LapNumber"], default=0)
+                if lap_num == 0:
+                    continue
+                lap_id = lap_id_map.get((drv_id, lap_num))
                 if lap_id is None:
                     continue
+
+                driver_num = str(lap.get("DriverNumber", "")).strip()
+                if not driver_num or driver_num not in _car_keys:
+                    continue  # no CDN stream for this driver
+
+                lap_start = lap.get("LapStartTime")
+                lap_time  = lap.get("LapTime")
+                if lap_start is None or lap_time is None:
+                    continue
+                if pd.isna(lap_start) or pd.isna(lap_time):
+                    continue
+
                 try:
-                    tel = lap.get_telemetry()
-                    if tel is None or tel.empty:
+                    # Slice car_data directly — avoids get_telemetry()'s
+                    # lap.session lookup (which fails with pandas 2.x _metadata
+                    # propagation issues) and DataNotLoadedError on pos_data.
+                    car_df = _car_data[driver_num]
+                    lap_end = lap_start + lap_time
+                    mask = (car_df["Time"] >= lap_start) & (car_df["Time"] < lap_end)
+                    sliced = car_df.loc[mask].reset_index(drop=True)
+
+                    if sliced.empty:
                         continue
-                    for _, t in tel.iterrows():
+
+                    # Compute cumulative distance from Speed (km/h → m/s)
+                    dt_s = (
+                        sliced["Time"].diff()
+                        .dt.total_seconds()
+                        .fillna(0)
+                        .clip(lower=0)
+                    )
+                    distance_m = (sliced["Speed"] / 3.6 * dt_s).cumsum()
+
+                    # Try to get X/Y from pos_data (best-effort, same time window)
+                    x_arr = [None] * len(sliced)
+                    y_arr = [None] * len(sliced)
+                    try:
+                        if driver_num in _pos_data:
+                            pos_df  = _pos_data[driver_num]
+                            pos_lap = pos_df.loc[
+                                (pos_df["Time"] >= lap_start) & (pos_df["Time"] < lap_end)
+                            ].reset_index(drop=True)
+                            if not pos_lap.empty:
+                                # Align by nearest index (pos has lower sample rate)
+                                idx = pd.Index(pos_lap["Time"])
+                                for j, t_val in enumerate(sliced["Time"]):
+                                    ni = idx.get_indexer([t_val], method="nearest")[0]
+                                    if ni >= 0:
+                                        x_arr[j] = safe_float(pos_lap.iloc[ni].get("X"))
+                                        y_arr[j] = safe_float(pos_lap.iloc[ni].get("Y"))
+                    except Exception:
+                        pass  # position merge is best-effort
+
+                    for j, t in sliced.iterrows():
+                        try:
+                            time_ms = int((t["Time"] - lap_start).total_seconds() * 1000)
+                        except Exception:
+                            continue
                         tel_rows.append((
                             lap_id,
-                            safe_int(t.get("Time", pd.Timedelta(0)).total_seconds() * 1000),
-                            safe_float(t.get("Distance", 0)),
+                            time_ms,
+                            safe_float(distance_m.iloc[j]),
                             safe_float(t.get("Speed")),
                             safe_float(t.get("Throttle")),
                             bool(t.get("Brake", False)),
                             safe_int(t.get("nGear"), default=0),
                             safe_int(t.get("RPM"), default=0),
-                            bool(t.get("DRS", False)),
-                            safe_float(t.get("X")),
-                            safe_float(t.get("Y")),
+                            bool(t.get("DRS", 0)),
+                            x_arr[j],
+                            y_arr[j],
                         ))
+
                 except Exception as e:
-                    log.debug("      Telemetry lap error: %s", e)
+                    log.warning("      Telemetry lap error (driver %s lap %d): %s",
+                                lap.get("Driver"), lap_num, e)
 
             _bulk_insert_telemetry(cur, tel_rows)
             conn.commit()

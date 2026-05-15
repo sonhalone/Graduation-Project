@@ -48,7 +48,7 @@ export default function StrategySimulation() {
               <div style={{ borderLeft: '1px solid var(--color-border)', paddingLeft: 16 }}>
                 <div style={{ fontSize: 11, color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Circuit</div>
                 <div style={{ fontSize: 16, fontWeight: 600 }}>
-                  {CIRCUITS.find((c) => c.id === data.circuit_id)?.name ?? data.circuit_id} · {data.year}
+                  {CIRCUITS.find((c) => c.id === data.circuit_id)?.name ?? data.circuit_id}
                 </div>
               </div>
             </div>

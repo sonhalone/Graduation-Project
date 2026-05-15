@@ -53,8 +53,10 @@ export default function TelemetryAnalysis() {
 
       {tab === 'single' && (
         <>
-          {loading && <Loading message="Fetching telemetry…" />}
-          {error && <p style={{ color: 'var(--color-error)' }}>{error.detail ?? 'Failed to load telemetry.'}</p>}
+          {loading && (
+            <Loading message="Fetching telemetry… If this is the first request for this session, FastF1 is downloading data from the CDN — this may take up to a minute." />
+          )}
+          {error && <p style={{ color: 'var(--color-error)' }}>{error?.response?.data?.detail ?? error?.message ?? 'Failed to load telemetry.'}</p>}
           {data && <div className="card"><TelemetryChart data={data} /></div>}
         </>
       )}

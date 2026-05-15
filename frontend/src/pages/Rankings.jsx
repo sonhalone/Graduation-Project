@@ -69,6 +69,7 @@ export default function Rankings() {
           <RankingTable
             rankings={rankings}
             type={activeTab}
+            metric={filters.metric}
             onDriverClick={activeTab === 'drivers' ? handleDriverClick : undefined}
           />
         )}

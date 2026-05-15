@@ -119,19 +119,17 @@ def get_driver_rankings(
                 d.driver_code,
                 d.full_name,
                 c.name,
-                AVG(l.lap_time_s) AS score,
+                COALESCE(SUM(rr.points), 0) AS score,
                 COUNT(DISTINCT s.round_number) AS races
-            FROM laps l
-            JOIN sessions s ON s.id = l.session_id
-            JOIN drivers d ON d.id = l.driver_id
-            LEFT JOIN constructors c ON c.id = d.constructor_id
+            FROM race_results rr
+            JOIN sessions s ON s.id = rr.session_id
+            JOIN drivers d ON d.id = rr.driver_id
+            LEFT JOIN constructors c ON c.id = rr.constructor_id
             WHERE s.year = :year
               AND s.session_type = 'R'
-              AND l.is_valid = TRUE
-              AND l.lap_time_s IS NOT NULL
               {circuit_filter}
             GROUP BY d.driver_code, d.full_name, c.name
-            ORDER BY score ASC
+            ORDER BY score DESC
         """), params).fetchall()
     elif metric == "QUALIFYING_PACE":
         circuit_filter = "AND s.circuit_id = :circuit" if circuit_id else ""
@@ -152,7 +150,7 @@ def get_driver_rankings(
             FROM qualifying_results qr
             JOIN sessions s ON s.id = qr.session_id
             JOIN drivers d ON d.id = qr.driver_id
-            LEFT JOIN constructors c ON c.id = d.constructor_id
+            LEFT JOIN constructors c ON c.id = qr.constructor_id
             WHERE s.year = :year
               {circuit_filter}
             GROUP BY d.driver_code, d.full_name, c.name
@@ -184,13 +182,14 @@ def get_driver_rankings(
             ORDER BY score ASC
         """), params).fetchall()
 
+    decimals = 1 if metric == "RACE_PACE" else 3
     rankings = [
         DriverRankingEntry(
             rank=i + 1,
             driver_code=r[0],
             driver_name=r[1],
             constructor=r[2],
-            score=round(float(r[3]), 3) if r[3] is not None else 0.0,
+            score=round(float(r[3]), decimals) if r[3] is not None else 0.0,
             races_analyzed=int(r[4]),
         )
         for i, r in enumerate(rows)

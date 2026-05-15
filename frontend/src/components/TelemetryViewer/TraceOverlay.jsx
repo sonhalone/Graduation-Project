@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import PlotlyChart from '../Common/PlotlyChart.jsx'
-import { DRIVER_CODES, TELEMETRY_CHANNELS } from '../../utils/constants.js'
+import { DRIVER_CODES } from '../../utils/constants.js'
 import Button from '../Common/Button.jsx'
 import { telemetryService } from '../../services/telemetryService.js'
 import Loading from '../Common/Loading.jsx'
@@ -19,18 +19,21 @@ export default function TraceOverlay({ circuitId, year, lapNumber }) {
     try {
       const result = await telemetryService.compareTelemetry({
         circuit_id: circuitId,
-        year: year,
+        year,
         driver_a: driverA,
         driver_b: driverB,
         lap_number: lapNumber,
       })
       setCompareData(result)
     } catch (e) {
-      setError(e.detail ?? 'Failed to load comparison')
+      setError(e?.detail ?? e?.message ?? 'Failed to load comparison')
     } finally {
       setLoading(false)
     }
   }
+
+  const labelA = compareData?.driver_a?.driver_code ?? driverA
+  const labelB = compareData?.driver_b?.driver_code ?? driverB
 
   return (
     <div>
@@ -57,25 +60,33 @@ export default function TraceOverlay({ circuitId, year, lapNumber }) {
         <PlotlyChart
           data={[
             {
-              type: 'scatter', mode: 'lines',
-              name: driverA,
-              x: compareData[driverA]?.channels?.distance_m,
-              y: compareData[driverA]?.channels?.speed,
+              type: 'scatter',
+              mode: 'lines',
+              name: labelA,
+              x: compareData.telemetry_a?.map((p) => p.distance_m),
+              y: compareData.telemetry_a?.map((p) => p.speed_kmh),
               line: { color: '#e10600', width: 2 },
             },
             {
-              type: 'scatter', mode: 'lines',
-              name: driverB,
-              x: compareData[driverB]?.channels?.distance_m,
-              y: compareData[driverB]?.channels?.speed,
+              type: 'scatter',
+              mode: 'lines',
+              name: labelB,
+              x: compareData.telemetry_b?.map((p) => p.distance_m),
+              y: compareData.telemetry_b?.map((p) => p.speed_kmh),
               line: { color: '#2196f3', width: 2 },
             },
           ]}
           layout={{
-            title: { text: `Speed Comparison — Lap ${lapNumber}`, font: { color: '#f0f0f0' } },
-            paper_bgcolor: '#1a1a1a', plot_bgcolor: '#1a1a1a', font: { color: '#f0f0f0' },
-            xaxis: { title: 'Distance (m)', gridcolor: '#333' },
-            yaxis: { title: 'Speed (km/h)', gridcolor: '#333' },
+            title: {
+              text: `Speed Comparison — Lap ${compareData.lap_number ?? lapNumber}${compareData.circuit_name ? ` · ${compareData.circuit_name}` : ''}`,
+              font: { color: '#f0f0f0' },
+            },
+            paper_bgcolor: '#1a1a1a',
+            plot_bgcolor:  '#1a1a1a',
+            font:   { color: '#f0f0f0' },
+            xaxis:  { title: 'Distance (m)', gridcolor: '#333' },
+            yaxis:  { title: 'Speed (km/h)', gridcolor: '#333' },
+            legend: { bgcolor: '#1a1a1a', bordercolor: '#333' },
             margin: { t: 50, l: 60, r: 20, b: 50 },
           }}
           config={{ responsive: true, displayModeBar: false }}

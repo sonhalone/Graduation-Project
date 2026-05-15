@@ -23,7 +23,6 @@ class StrategyOption(BaseModel):
 class StrategySimulateRequest(BaseModel):
     driver_code: str = Field(..., description="3-letter driver code")
     circuit_id: str = Field(..., description="Circuit identifier")
-    year: int = Field(..., ge=2010, le=2025)
     total_laps: int = Field(..., ge=1)
     starting_compound: str = Field("MEDIUM", description="SOFT | MEDIUM | HARD")
     fuel_load_kg: float = Field(105.0, ge=0, le=110)
@@ -34,7 +33,6 @@ class StrategySimulateRequest(BaseModel):
 class StrategySimulateResponse(BaseModel):
     driver_code: str
     circuit_id: str
-    year: int
     strategies: list[StrategyOption]
     recommended_strategy: str
 

@@ -30,8 +30,6 @@
 
 .rank { font-weight: 700; color: var(--color-text-muted); width: 60px; }
 
-.driver { display: flex; flex-direction: column; }
-.code { font-weight: 700; font-family: var(--font-mono); }
-.name { font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.driverName { font-weight: 600; }
 
 .score { font-weight: 700; color: var(--color-primary); }

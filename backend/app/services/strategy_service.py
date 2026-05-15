@@ -78,8 +78,8 @@ def _build_strategy_option(
     )
 
 
-def _get_base_lap_time(db: DBSession, driver_code: str, circuit_id: str, year: int) -> float:
-    """Pull median clean lap time from DB for this driver/circuit, fall back to 90 s."""
+def _get_base_lap_time(db: DBSession, driver_code: str, circuit_id: str) -> float:
+    """Pull median clean lap time across all historical seasons for this driver/circuit, fall back to 90 s."""
     row = db.execute(text("""
         SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY l.lap_time_s) AS median_time
         FROM laps l
@@ -87,12 +87,11 @@ def _get_base_lap_time(db: DBSession, driver_code: str, circuit_id: str, year: i
         JOIN drivers d ON d.id = l.driver_id
         WHERE d.driver_code = :code
           AND s.circuit_id = :circuit
-          AND s.year = :year
           AND s.session_type = 'R'
           AND l.is_valid = TRUE
           AND l.lap_time_s IS NOT NULL
           AND l.lap_time_s BETWEEN 60 AND 200
-    """), {"code": driver_code, "circuit": circuit_id, "year": year}).fetchone()
+    """), {"code": driver_code, "circuit": circuit_id}).fetchone()
 
     if row and row[0]:
         return float(row[0])
@@ -105,17 +104,28 @@ def simulate(db: DBSession, req: StrategySimulateRequest) -> StrategySimulateRes
         track_temp_c=req.track_temp_c,
         starting_compound=req.starting_compound,
         fuel_load_kg=req.fuel_load_kg,
+        circuit_id=req.circuit_id,
     )
 
-    base_time = _get_base_lap_time(db, req.driver_code, req.circuit_id, req.year)
+    base_time = _get_base_lap_time(db, req.driver_code, req.circuit_id)
 
     options: list[StrategyOption] = []
     for strategy_type, compound_sequences in _STRATEGIES.items():
-        best_seq = compound_sequences[0]
+        # Pick the sequence whose first compound matches the user's starting compound;
+        # fall back to the first sequence and substitute the first stint.
+        matched = next(
+            (seq for seq in compound_sequences if seq[0] == req.starting_compound),
+            None,
+        )
+        if matched:
+            compound_seq = list(matched)
+        else:
+            compound_seq = [req.starting_compound] + list(compound_sequences[0][1:])
+
         is_recommended = strategy_type == recommended_type
         options.append(_build_strategy_option(
             strategy_type=strategy_type,
-            compound_seq=list(best_seq),
+            compound_seq=compound_seq,
             total_laps=req.total_laps,
             base_time_s=base_time,
             recommended=is_recommended,
@@ -127,7 +137,6 @@ def simulate(db: DBSession, req: StrategySimulateRequest) -> StrategySimulateRes
     return StrategySimulateResponse(
         driver_code=req.driver_code,
         circuit_id=req.circuit_id,
-        year=req.year,
         strategies=options,
         recommended_strategy=recommended_type,
     )

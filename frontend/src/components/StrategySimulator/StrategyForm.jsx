@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import Button from '../Common/Button.jsx'
-import { TIRE_COMPOUNDS, DRIVER_CODES, CIRCUITS, SEASONS } from '../../utils/constants.js'
+import { TIRE_COMPOUNDS, DRIVER_CODES, CIRCUITS } from '../../utils/constants.js'
 import { validateStrategyForm } from '../../utils/validators.js'
 
 const DEFAULTS = {
   driver_code: 'LEC',
   circuit_id: 'monza',
-  year: 2024,
-  total_laps: 53,
   starting_compound: 'MEDIUM',
   fuel_load_kg: 110,
   track_temp_c: 35,
@@ -25,11 +23,11 @@ export default function StrategyForm({ onSubmit, loading }) {
     const errs = validateStrategyForm(values)
     if (Object.keys(errs).length) { setErrors(errs); return }
     setErrors({})
+    const circuit = CIRCUITS.find((c) => c.id === values.circuit_id)
     onSubmit({
       driver_code: values.driver_code,
       circuit_id: values.circuit_id,
-      year: Number(values.year),
-      total_laps: Number(values.total_laps),
+      total_laps: circuit?.total_laps ?? 60,
       starting_compound: values.starting_compound,
       fuel_load_kg: Number(values.fuel_load_kg),
       track_temp_c: Number(values.track_temp_c),
@@ -57,23 +55,10 @@ export default function StrategyForm({ onSubmit, loading }) {
         </div>
 
         <div className="form-group">
-          <label>Season</label>
-          <select value={values.year} onChange={set('year')}>
-            {SEASONS.map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
-        </div>
-
-        <div className="form-group">
           <label>Starting Compound</label>
           <select value={values.starting_compound} onChange={set('starting_compound')}>
             {TIRE_COMPOUNDS.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
-        </div>
-
-        <div className="form-group">
-          <label>Total Laps</label>
-          <input type="number" min="1" max="80" value={values.total_laps} onChange={set('total_laps')} />
-          {errors.total_laps && <span style={{ color: 'var(--color-error)', fontSize: 12 }}>{errors.total_laps}</span>}
         </div>
 
         <div className="form-group">

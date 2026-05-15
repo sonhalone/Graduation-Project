@@ -1,6 +1,11 @@
 import styles from './RankingTable.module.css'
 
-export default function RankingTable({ rankings = [], type = 'drivers', onDriverClick }) {
+function fmtPoints(v) {
+  if (v == null) return '—'
+  return v % 1 === 0 ? String(v) : v.toFixed(1)
+}
+
+export default function RankingTable({ rankings = [], type = 'drivers', metric = 'RACE_PACE', onDriverClick }) {
   if (!rankings.length) {
     return <p style={{ color: 'var(--color-text-muted)', padding: '16px 0' }}>No data. Select a season and load rankings.</p>
   }
@@ -22,9 +27,9 @@ export default function RankingTable({ rankings = [], type = 'drivers', onDriver
             {rankings.map((r) => (
               <tr key={r.constructor_name} className={styles.row}>
                 <td className={styles.rank}>#{r.rank}</td>
-                <td><span className={styles.code}>{r.constructor_name}</span></td>
+                <td><span className={styles.driverName}>{r.constructor_name}</span></td>
                 <td>{r.nationality ?? '—'}</td>
-                <td className={styles.score}>{r.score?.toFixed(1)}</td>
+                <td className={styles.score}>{fmtPoints(r.score)}</td>
                 <td>{r.races_analyzed}</td>
               </tr>
             ))}
@@ -34,6 +39,12 @@ export default function RankingTable({ rankings = [], type = 'drivers', onDriver
     )
   }
 
+  const isQualifying = metric === 'QUALIFYING_PACE'
+  const scoreHeader = isQualifying ? 'Best Time (s)' : 'Points'
+  const fmtScore = isQualifying
+    ? (v) => (v != null ? v.toFixed(3) : '—')
+    : fmtPoints
+
   return (
     <div className={styles.wrapper}>
       <table className={styles.table}>
@@ -42,7 +53,7 @@ export default function RankingTable({ rankings = [], type = 'drivers', onDriver
             <th>Rank</th>
             <th>Driver</th>
             <th>Constructor</th>
-            <th>Score</th>
+            <th>{scoreHeader}</th>
             <th>Races</th>
           </tr>
         </thead>
@@ -54,11 +65,9 @@ export default function RankingTable({ rankings = [], type = 'drivers', onDriver
               onClick={() => onDriverClick?.(r.driver_code)}
             >
               <td className={styles.rank}>#{r.rank}</td>
-              <td className={styles.driver}>
-                <span className={styles.name}>{r.driver_name}</span>
-              </td>
+              <td><span className={styles.driverName}>{r.driver_name}</span></td>
               <td>{r.constructor ?? '—'}</td>
-              <td className={styles.score}>{r.score?.toFixed(3)}</td>
+              <td className={styles.score}>{fmtScore(r.score)}</td>
               <td>{r.races_analyzed}</td>
             </tr>
           ))}

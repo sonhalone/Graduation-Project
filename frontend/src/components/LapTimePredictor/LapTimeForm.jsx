@@ -12,7 +12,6 @@ const DEFAULTS = {
   track_temp_c: 42,
   air_temp_c: 28,
   lap_number: 12,
-  total_laps: 53,
 }
 
 export default function LapTimeForm({ onSubmit, loading }) {
@@ -26,6 +25,7 @@ export default function LapTimeForm({ onSubmit, loading }) {
     const errs = validateLapTimeForm(values)
     if (Object.keys(errs).length) { setErrors(errs); return }
     setErrors({})
+    const circuit = CIRCUITS.find((c) => c.id === values.circuit_id)
     onSubmit({
       driver_code: values.driver_code,
       circuit_id: values.circuit_id,
@@ -35,7 +35,7 @@ export default function LapTimeForm({ onSubmit, loading }) {
       track_temp_c: Number(values.track_temp_c),
       air_temp_c: Number(values.air_temp_c),
       lap_number: Number(values.lap_number),
-      total_laps: Number(values.total_laps),
+      total_laps: circuit?.total_laps ?? 60,
     })
   }
 
@@ -88,11 +88,6 @@ export default function LapTimeForm({ onSubmit, loading }) {
         <div className="form-group">
           <label>Lap Number</label>
           <input type="number" min="1" max="80" value={values.lap_number} onChange={set('lap_number')} />
-        </div>
-
-        <div className="form-group">
-          <label>Total Laps</label>
-          <input type="number" min="1" max="80" value={values.total_laps} onChange={set('total_laps')} />
         </div>
       </div>
 
