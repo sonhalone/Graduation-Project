@@ -2,7 +2,9 @@
   "permissions": {
     "allow": [
       "Bash(dir C:\\\\WorkSpace\\\\Graduation-Project\\\\docs:*)",
-      "Bash(PGPASSWORD=Shalone_0479 /c/Program Files/PostgreSQL/18/bin/psql.exe:*)"
+      "Bash(PGPASSWORD=Shalone_0479 /c/Program Files/PostgreSQL/18/bin/psql.exe:*)",
+      "mcp__claude_ai_Canva__request-outline-review",
+      "mcp__claude_ai_Canva__generate-design-structured"
     ]
   }
 }

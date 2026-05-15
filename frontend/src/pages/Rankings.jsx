@@ -7,7 +7,7 @@ import { useApi } from '../hooks/useApi.js'
 import { rankingService } from '../services/rankingService.js'
 
 export default function Rankings() {
-  const [filters, setFilters] = useState({ metric: 'RACE_PACE' })
+  const [filters, setFilters] = useState({ metric: 'RACE_PACE', season: 2024 })
   const [activeTab, setActiveTab] = useState('drivers')
   const [selectedDriver, setSelectedDriver] = useState(null)
 
@@ -16,13 +16,14 @@ export default function Rankings() {
   const statsApi = useApi(useCallback((id) => rankingService.getDriverStats(id), []))
 
   useEffect(() => {
+    if (!filters.season) return
     if (activeTab === 'drivers') driverApi.execute(filters)
-    else constructorApi.execute(filters)
+    else constructorApi.execute({ season: filters.season })
   }, [filters, activeTab])
 
-  const handleDriverClick = (driverId) => {
-    setSelectedDriver(driverId)
-    statsApi.execute(driverId)
+  const handleDriverClick = (driverCode) => {
+    setSelectedDriver(driverCode)
+    statsApi.execute(driverCode)
   }
 
   const rankings = activeTab === 'drivers'
@@ -30,12 +31,13 @@ export default function Rankings() {
     : constructorApi.data?.rankings ?? []
 
   const loading = activeTab === 'drivers' ? driverApi.loading : constructorApi.loading
+  const error = activeTab === 'drivers' ? driverApi.error : constructorApi.error
 
   return (
     <div>
       <h1 className="page-title">Rankings</h1>
 
-      <RankingFilters filters={filters} onChange={setFilters} />
+      <RankingFilters filters={filters} onChange={setFilters} tab={activeTab} />
 
       <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
         {['drivers', 'constructors'].map((tab) => (
@@ -60,9 +62,13 @@ export default function Rankings() {
 
       <div className="card">
         {loading && <Loading message="Loading rankings…" />}
-        {!loading && (
+        {!loading && error && (
+          <p style={{ color: 'var(--color-error)' }}>{error.detail ?? 'Failed to load rankings.'}</p>
+        )}
+        {!loading && !error && (
           <RankingTable
             rankings={rankings}
+            type={activeTab}
             onDriverClick={activeTab === 'drivers' ? handleDriverClick : undefined}
           />
         )}

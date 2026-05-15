@@ -51,61 +51,36 @@
 ## 2.3 Use Case Diagram
 
 ```mermaid
-%%{init: {"theme": "default", "flowchart": {"curve": "linear"}}}%%
+%%{init: {"theme": "default"}}%%
 graph LR
-    %% ---- Actors ----
     Guest(["👤 Guest"])
-    RegUser(["👤 Registered\nUser"])
+    RegUser(["👤 Registered User"])
     Admin(["👤 Admin"])
-    Sched(["⚙️ Scheduler\n(APScheduler)"])
-    Sys(["⚙️ System"])
+    Sched(["⚙️ Scheduler"])
 
-    subgraph Platform ["🏎️  F1-Strategy-Sim Platform"]
+    subgraph Platform ["🏎️ F1-Strategy-Sim Platform"]
 
-        subgraph UserActions ["User-Facing Features"]
-            direction TB
+        subgraph Core ["Core Features"]
             UC01("UC-01 Predict Lap Time")
             UC02("UC-02 Simulate Race Strategy")
             UC03("UC-03 View Driver Rankings")
             UC04("UC-04 View Constructor Rankings")
             UC05("UC-05 View Telemetry Analysis")
             UC06("UC-06 Get Pit/Tire Recommendations")
-            UC20("UC-20 Filter by Season / Circuit")
-            UC21("UC-21 Filter by Driver / Constructor")
         end
 
-        subgraph AuthActions ["Authentication"]
-            direction TB
-            UC07("UC-07 Register Account")
-            UC08("UC-08 Login")
-            UC09("UC-09 Logout")
+        subgraph Extra ["Additional Features"]
+            UC07("UC-07 Compare Driver Telemetry")
+            UC08("UC-08 View System Dashboard")
         end
 
-        subgraph AdminActions ["Admin Operations"]
-            direction TB
-            UC10("UC-10 Monitor System Health")
-            UC11("UC-11 Trigger Data Sync")
-            UC12("UC-12 Trigger Model Retrain")
-        end
-
-        subgraph IngestActions ["Data Ingestion Pipeline"]
-            direction TB
-            UC13("UC-13 Run Scheduled\nData Sync")
-            UC14("UC-14 Fetch F1 Session Data")
-            UC15("UC-15 Process & Persist\nTelemetry")
-        end
-
-        subgraph SystemActions ["Internal System Services"]
-            direction TB
-            UC16("UC-16 Run Lap Time Inference")
-            UC17("UC-17 Run Strategy Simulation")
-            UC18("UC-18 Run Pit Window Optimization")
-            UC19("UC-19 Perform Feature Engineering")
+        subgraph Admin_Ops ["Admin Operations"]
+            UC09("UC-09 Trigger Data Sync")
+            UC10("UC-10 Trigger Model Retrain")
         end
 
     end
 
-    %% ---- Actor Connections ----
     Guest --> UC01
     Guest --> UC02
     Guest --> UC03
@@ -114,8 +89,6 @@ graph LR
     Guest --> UC06
     Guest --> UC07
     Guest --> UC08
-    Guest --> UC20
-    Guest --> UC21
 
     RegUser --> UC01
     RegUser --> UC02
@@ -123,43 +96,18 @@ graph LR
     RegUser --> UC04
     RegUser --> UC05
     RegUser --> UC06
-    RegUser --> UC09
-    RegUser --> UC20
-    RegUser --> UC21
+    RegUser --> UC07
+    RegUser --> UC08
 
+    Admin --> UC09
     Admin --> UC10
-    Admin --> UC11
-    Admin --> UC12
 
-    Sched --> UC13
-    UC13 -.->|includes| UC14
-    UC13 -.->|includes| UC15
-
-    Sys --> UC16
-    Sys --> UC17
-    Sys --> UC18
-    Sys --> UC19
-
-    %% ---- Include Relationships ----
-    UC01 -.->|includes| UC16
-    UC01 -.->|includes| UC19
-    UC02 -.->|includes| UC17
-    UC02 -.->|includes| UC18
-    UC02 -.->|includes| UC19
-    UC06 -.->|includes| UC17
-    UC06 -.->|includes| UC18
-    UC03 -.->|includes| UC20
-    UC04 -.->|includes| UC21
-    UC05 -.->|includes| UC20
-    UC05 -.->|includes| UC21
-    UC11 -.->|includes| UC14
-    UC11 -.->|includes| UC15
-    UC12 -.->|includes| UC19
+    Sched -.->|nightly| UC09
 ```
 
 ---
 
-## 2.4 Detailed Use Case Specifications
+## 2.4 Use Case Specifications
 
 ---
 
@@ -167,52 +115,38 @@ graph LR
 
 #### Sequence Diagram
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant Frontend
-    participant Backend
-    participant LapTimeService
-    participant FeatureEngineer
-    participant XGBoostPredictor
-    participant PostgreSQL
+```plantuml
+@startuml
+actor User
+boundary Frontend
+control "API\n/api/v1/lap-times" as API
+control LapTimeService
+entity XGBoostModel
+database PostgreSQL
 
-    User->>Frontend: Fill LapTimeForm (driver, circuit, compound,\ntire_age, fuel_load, track_temp, lap_number)
-    Frontend->>Frontend: Validate required fields
-    Frontend->>Backend: POST /api/v1/lap-times { JSON body }
-    Backend->>Backend: Pydantic validation (LapTimeRequest)
-    Backend->>LapTimeService: predict(validated_input)
-    LapTimeService->>PostgreSQL: Query comparable historical laps\n(same driver, circuit, compound)
-    PostgreSQL-->>LapTimeService: comparable_laps[]
-    LapTimeService->>FeatureEngineer: transform(input_data)
-    FeatureEngineer-->>LapTimeService: feature_vector (scaled)
-    LapTimeService->>XGBoostPredictor: predict(feature_vector)
-    alt Model Loaded Successfully
-        XGBoostPredictor-->>LapTimeService: predicted_time_s, confidence_interval
-        LapTimeService-->>Backend: PredictionResult
-        Backend-->>Frontend: HTTP 200 + { predicted_lap_time_s, confidence_interval, comparable_laps, model_version }
-        Frontend-->>User: Render LapTimeResults + LapTimeChart\n(prediction line + historical reference)
-    else Model Artifact Missing
-        XGBoostPredictor-->>LapTimeService: ModelNotFoundError
-        LapTimeService-->>Backend: heuristic_estimate + warning
-        Backend-->>Frontend: HTTP 200 + { predicted_lap_time_s, warning: "heuristic fallback active" }
-        Frontend-->>User: Show result with warning banner
-    end
+User -> Frontend : Fill form\n(driver, circuit, compound, tire_age, fuel_load)
+Frontend -> API : POST /api/v1/lap-times { params }
+API -> LapTimeService : predict(params)
+LapTimeService -> PostgreSQL : Query comparable historical laps
+PostgreSQL --> LapTimeService : comparable_laps[]
+LapTimeService -> XGBoostModel : predict(feature_vector)
+XGBoostModel --> LapTimeService : predicted_time_s, confidence_interval
+LapTimeService --> API : PredictionResult
+API --> Frontend : HTTP 200 { predicted_lap_time_s, confidence_interval, comparable_laps }
+Frontend --> User : Render chart with prediction
+@enduml
 ```
-
-#### Use Case Description
 
 | Field | Detail |
 |-------|--------|
 | **Use Case ID** | UC-01 |
-| **Use Case Name** | Predict Lap Time |
 | **Primary Actor** | Guest, Registered User |
-| **Brief Description** | Allows users to predict a lap time for a driver, circuit, and tire configuration using the trained XGBoost regression model. |
-| **Preconditions** | The `lap_time_model.pkl` artifact is loaded at backend startup; historical lap data exists in PostgreSQL for reference. |
-| **Postconditions** | User receives a predicted lap time in seconds with a confidence interval, alongside an interactive chart comparing the prediction to historical laps. |
-| **Main Flows** | 1. User fills LapTimeForm: driver code, circuit, tire compound, tire age, fuel load, track temperature, and lap number. 2. Frontend validates all required fields. 3. Frontend sends `POST /api/v1/lap-times`. 4. Backend validates via Pydantic `LapTimeRequest`. 5. LapTimeService queries PostgreSQL for comparable historical laps. 6. FeatureEngineer transforms input into a scaled feature vector. 7. XGBoostPredictor returns predicted time and confidence interval. 8. Frontend renders LapTimeResults and LapTimeChart with historical reference lines. |
-| **Alternative Flows** | Model artifact missing: Backend falls back to heuristic estimate and includes `warning` field. Frontend displays a warning banner above the result. |
-| **Special Requirements** | Includes UC-16 (Run Lap Time Inference) and UC-19 (Perform Feature Engineering). |
+| **Description** | Predict a lap time using the XGBoost regression model given driver, circuit, and tire parameters. |
+| **Preconditions** | `lap_time_model.pkl` is loaded; historical lap data exists in PostgreSQL. |
+| **Postconditions** | User receives a predicted lap time with confidence interval and a comparison chart. |
+| **Main Flow** | User fills form → POST request → feature engineering → XGBoost inference → chart rendered. |
+| **Alternative Flow** | Model missing: returns heuristic estimate with a warning banner. |
+| **Special Requirements** | `lap_time_model.pkl` must be loaded in memory at startup; ML inference must complete within < 3 seconds including feature engineering. |
 | **Frequency of Use** | High |
 
 ---
@@ -221,52 +155,40 @@ sequenceDiagram
 
 #### Sequence Diagram
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant Frontend
-    participant Backend
-    participant StrategyService
-    participant StrategyClassifier
-    participant TireDegradationModel
-    participant PitOptimizer
-    participant PostgreSQL
+```plantuml
+@startuml
+actor User
+boundary Frontend
+control "API\n/api/v1/strategies/simulate" as API
+control StrategyService
+entity TireDegradationModel
+database PostgreSQL
 
-    User->>Frontend: Fill StrategyForm (circuit, season, driver,\nstarting_compound, total_laps, fuel_load, temps)
-    Frontend->>Frontend: Validate required fields
-    Frontend->>Backend: POST /api/v1/strategies/simulate { JSON body }
-    Backend->>Backend: Pydantic validation (StrategySimulateRequest)
-    Backend->>StrategyService: simulate(validated_input)
-    StrategyService->>PostgreSQL: Query historical tire degradation data\n(same circuit, compound)
-    PostgreSQL-->>StrategyService: Historical degradation records
-    StrategyService->>StrategyClassifier: classify_optimal_strategy(conditions)
-    StrategyClassifier-->>StrategyService: recommended_strategy_type (ONE_STOP / TWO_STOP / THREE_STOP)
-
-    loop For each strategy type
-        StrategyService->>TireDegradationModel: compute_stint_times(compound, laps, deg_rate)
-        TireDegradationModel-->>StrategyService: stint_lap_times[]
-        StrategyService->>PitOptimizer: find_optimal_pit_window(stint_times, pit_loss)
-        PitOptimizer-->>StrategyService: optimal_pit_lap, total_race_time
-    end
-
-    StrategyService-->>Backend: StrategySimulateResponse\n(strategies[], recommended_strategy)
-    Backend-->>Frontend: HTTP 200 + { driver_code, circuit_id, year, strategies[], recommended_strategy }
-    Frontend-->>User: Render StrategyTimeline + ComparisonChart\n(all strategy options vs. recommended)
+User -> Frontend : Fill form\n(circuit, driver, compound, total_laps)
+Frontend -> API : POST /api/v1/strategies/simulate { params }
+API -> StrategyService : simulate(params)
+StrategyService -> PostgreSQL : Query historical tire degradation data
+PostgreSQL --> StrategyService : degradation_records[]
+loop For each strategy (1-stop, 2-stop, 3-stop)
+    StrategyService -> TireDegradationModel : compute_stint_times(compound, laps)
+    TireDegradationModel --> StrategyService : stint_times[], optimal_pit_lap
+end
+StrategyService --> API : strategies[] sorted by total_race_time_s
+API --> Frontend : HTTP 200 { strategies[], recommended_strategy }
+Frontend --> User : Render StrategyTimeline + ComparisonChart
+@enduml
 ```
-
-#### Use Case Description
 
 | Field | Detail |
 |-------|--------|
 | **Use Case ID** | UC-02 |
-| **Use Case Name** | Simulate Race Strategy |
 | **Primary Actor** | Guest, Registered User |
-| **Brief Description** | Allows users to simulate and compare pit stop strategies for a given driver and circuit, returning the projected race time and optimal pit window for each scenario. |
-| **Preconditions** | Historical tire degradation data exists for the selected circuit; strategy classifier model is loaded. |
-| **Postconditions** | User sees a side-by-side strategy comparison showing projected total race times, pit lap windows, and a recommended strategy highlighted. |
-| **Main Flows** | 1. User fills StrategyForm: circuit, season, driver, starting compound, total laps, fuel load, track temperature, and air temperature. 2. Frontend sends `POST /api/v1/strategies/simulate`. 3. Backend validates via Pydantic. 4. StrategyService queries historical degradation data from PostgreSQL. 5. StrategyClassifier recommends strategy type. 6. For each strategy type, TireDegradationModel computes stint lap times and PitOptimizer finds optimal pit window. 7. Response sorted by projected total race time; recommended strategy flagged. 8. Frontend renders StrategyTimeline and ComparisonChart. |
-| **Alternative Flows** | No historical degradation data: StrategyService uses default degradation coefficients per compound and includes a `data_warning` in the response. |
-| **Special Requirements** | Includes UC-17 (Run Strategy Simulation), UC-18 (Run Pit Window Optimization), and UC-19 (Perform Feature Engineering). |
+| **Description** | Simulate and compare one-stop, two-stop, and three-stop pit strategies for a driver and circuit. |
+| **Preconditions** | Historical tire degradation data exists for the selected circuit; strategy classifier is loaded. |
+| **Postconditions** | User sees strategy comparison with projected total race times and a recommended strategy highlighted. |
+| **Main Flow** | User fills form → POST request → tire degradation computed per strategy → ranked results rendered. |
+| **Alternative Flow** | No historical data: default degradation coefficients used with a `data_warning` flag. |
+| **Special Requirements** | Strategy classifier and pit optimizer models must be loaded; response must include all three strategy types sorted by projected total race time. |
 | **Frequency of Use** | High |
 
 ---
@@ -275,37 +197,39 @@ sequenceDiagram
 
 #### Sequence Diagram
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant Frontend
-    participant Backend
-    participant RankingService
-    participant PostgreSQL
+```plantuml
+@startuml
+actor User
+boundary Frontend
+control "API\n/api/v1/rankings" as API
+collections Cache
+database PostgreSQL
 
-    User->>Frontend: Navigate to Rankings page (Driver tab)
-    Frontend->>Backend: GET /api/v1/rankings?type=driver&season=2024
-    Backend->>RankingService: get_driver_standings(season=2024)
-    RankingService->>PostgreSQL: Query driver_standings view\nFILTERED BY season, ORDERED BY points DESC
-    PostgreSQL-->>RankingService: Ranked driver records
-    RankingService-->>Backend: DriverStandingsResponse
-    Backend-->>Frontend: HTTP 200 + [ { position, driver_code, driver_name,\nteam, points, wins, podiums } ]
-    Frontend-->>User: Render RankingTable sorted by position\neach row: position, flag, name, team, points, wins
+User -> Frontend : Navigate to Rankings, select season=2024
+Frontend -> API : GET /api/v1/rankings?season=2024&type=driver
+API -> Cache : get("rankings:driver:2024")
+alt Cache Hit
+    Cache --> API : Cached standings
+else Cache Miss
+    API -> PostgreSQL : SELECT driver standings WHERE season=2024
+    PostgreSQL --> API : Ranked driver rows
+    API -> Cache : store(data, ttl=3600s)
+end
+API --> Frontend : HTTP 200 { position, driver, team, points, wins }
+Frontend --> User : Render standings table
+@enduml
 ```
-
-#### Use Case Description
 
 | Field | Detail |
 |-------|--------|
 | **Use Case ID** | UC-03 |
-| **Use Case Name** | View Driver Rankings |
 | **Primary Actor** | Guest, Registered User |
-| **Brief Description** | Allows users to view the Formula One driver championship standings for a selected season, sorted by total points. |
-| **Preconditions** | Race result data exists in PostgreSQL for at least one round of the selected season. |
-| **Postconditions** | User sees the full driver championship table with position, name, team, points, wins, and podiums. |
-| **Main Flows** | 1. User navigates to Rankings page and selects the Driver tab. 2. Frontend sends `GET /api/v1/rankings?type=driver&season=2024`. 3. RankingService queries the `driver_standings` database view filtered by season. 4. Returns records ordered by points descending. 5. Frontend renders RankingTable with position, flag, driver name, team, points, and wins columns. |
-| **Alternative Flows** | Season has no data: Backend returns empty array; frontend displays "No data available for selected season." |
-| **Special Requirements** | Includes UC-20 (Filter by Season / Circuit). |
+| **Description** | Display driver championship standings for a selected season, cached for performance. |
+| **Preconditions** | Race result data exists in PostgreSQL for the selected season. |
+| **Postconditions** | User sees the full driver standings table (position, name, team, points, wins). |
+| **Main Flow** | User selects season → GET request → cache check → DB query → table rendered. |
+| **Alternative Flow** | Cache hit: DB query skipped; season has no data: empty table with notice. |
+| **Special Requirements** | Results must be cached with TTL = 3600 s to reduce repeated DB load; response must arrive within < 2 seconds. |
 | **Frequency of Use** | High |
 
 ---
@@ -314,37 +238,39 @@ sequenceDiagram
 
 #### Sequence Diagram
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant Frontend
-    participant Backend
-    participant RankingService
-    participant PostgreSQL
+```plantuml
+@startuml
+actor User
+boundary Frontend
+control "API\n/api/v1/rankings" as API
+collections Cache
+database PostgreSQL
 
-    User->>Frontend: Click Constructor tab on Rankings page
-    Frontend->>Backend: GET /api/v1/rankings?type=constructor&season=2024
-    Backend->>RankingService: get_constructor_standings(season=2024)
-    RankingService->>PostgreSQL: Query constructor_standings view\nFILTERED BY season, ORDERED BY points DESC
-    PostgreSQL-->>RankingService: Ranked constructor records
-    RankingService-->>Backend: ConstructorStandingsResponse
-    Backend-->>Frontend: HTTP 200 + [ { position, team_name,\nnationality, points, wins } ]
-    Frontend-->>User: Render RankingTable (Constructor view)\neach row: position, team logo, name, nationality, points, wins
+User -> Frontend : Click Constructor tab, select season=2024
+Frontend -> API : GET /api/v1/rankings?type=constructor&season=2024
+API -> Cache : get("rankings:constructor:2024")
+alt Cache Hit
+    Cache --> API : Cached constructor standings
+else Cache Miss
+    API -> PostgreSQL : SELECT constructor standings WHERE season=2024
+    PostgreSQL --> API : Ranked constructor rows
+    API -> Cache : store(data, ttl=3600s)
+end
+API --> Frontend : HTTP 200 { position, team, nationality, points, wins }
+Frontend --> User : Render constructor standings table
+@enduml
 ```
-
-#### Use Case Description
 
 | Field | Detail |
 |-------|--------|
 | **Use Case ID** | UC-04 |
-| **Use Case Name** | View Constructor Rankings |
 | **Primary Actor** | Guest, Registered User |
-| **Brief Description** | Allows users to view the Formula One constructor championship standings for a selected season, sorted by total team points. |
-| **Preconditions** | Race result data exists in PostgreSQL for at least one round of the selected season. |
-| **Postconditions** | User sees the full constructor championship table with position, team name, nationality, points, and wins. |
-| **Main Flows** | 1. User clicks Constructor tab on the Rankings page. 2. Frontend sends `GET /api/v1/rankings?type=constructor&season=2024`. 3. RankingService queries the `constructor_standings` view filtered by season. 4. Returns records ordered by points descending. 5. Frontend renders RankingTable in constructor mode. |
-| **Alternative Flows** | Season has no data: Backend returns empty array; frontend shows "No data available." |
-| **Special Requirements** | Includes UC-21 (Filter by Driver / Constructor). |
+| **Description** | Display constructor championship standings for a selected season. |
+| **Preconditions** | Race result data exists for the selected season. |
+| **Postconditions** | User sees the constructor standings table (position, team, points, wins). |
+| **Main Flow** | User clicks Constructor tab → GET request → cache check → DB query → table rendered. |
+| **Alternative Flow** | Season has no data: empty table with "No data available" notice. |
+| **Special Requirements** | Results must be cached with TTL = 3600 s; uses the same `/api/v1/rankings` endpoint as UC-03, distinguished by `type=constructor` query parameter. |
 | **Frequency of Use** | High |
 
 ---
@@ -353,49 +279,37 @@ sequenceDiagram
 
 #### Sequence Diagram
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant Frontend
-    participant Backend
-    participant TelemetryService
-    participant PostgreSQL
+```plantuml
+@startuml
+actor User
+boundary Frontend
+control "API\n/api/v1/telemetry" as API
+control TelemetryService
+database PostgreSQL
 
-    User->>Frontend: Select circuit, season, driver, lap via DataSelector
-    Frontend->>Backend: GET /api/v1/telemetry?circuit_id=monza&year=2024\n&driver_id=VER&lap_number=12&channels=speed,throttle,brake
-    Backend->>TelemetryService: get_telemetry(circuit_id, year, driver_id, lap_number, channels)
-    TelemetryService->>PostgreSQL: Lookup sessions table → resolve session_id\n(circuit_id + year)
-    PostgreSQL-->>TelemetryService: session_id
-    TelemetryService->>PostgreSQL: Query laps table for matching lap record
-    PostgreSQL-->>TelemetryService: Lap record (lap_id)
-    TelemetryService->>PostgreSQL: Query telemetry table WHERE lap_id = X\nAND channel IN (speed, throttle, brake)
-    PostgreSQL-->>TelemetryService: High-frequency telemetry rows
-    TelemetryService->>TelemetryService: Compute derived channels\n(ERS deployment, delta time)
-    TelemetryService-->>Backend: TelemetryResponse
-    Backend-->>Frontend: HTTP 200 + { session_id, circuit_name, lap,\ntelemetry: [ {distance, speed, throttle, brake, gear, drs} ] }
-    Frontend-->>User: Render TelemetryChart + TraceOverlay\n(multi-axis Plotly traces per channel)
-
-    opt User adds comparison driver
-        User->>Frontend: Add second driver (HAM) to overlay
-        Frontend->>Backend: GET /api/v1/telemetry?...&driver_id=HAM&lap_number=12
-        Backend-->>Frontend: Second driver telemetry
-        Frontend-->>User: Overlay both traces for channel comparison
-    end
+User -> Frontend : Select circuit, driver, lap number, channels
+Frontend -> API : GET /api/v1/telemetry?circuit_id=monza&driver_id=VER&lap_number=12
+API -> TelemetryService : get_telemetry(params)
+TelemetryService -> PostgreSQL : Resolve session_id → lap_id
+PostgreSQL --> TelemetryService : lap_id
+TelemetryService -> PostgreSQL : SELECT telemetry WHERE lap_id=X AND channel IN [speed, throttle, brake]
+PostgreSQL --> TelemetryService : telemetry rows
+TelemetryService --> API : TelemetryResponse
+API --> Frontend : HTTP 200 { distance[], speed[], throttle[], brake[], gear[], drs[] }
+Frontend --> User : Render TelemetryChart with TraceOverlay
+@enduml
 ```
-
-#### Use Case Description
 
 | Field | Detail |
 |-------|--------|
 | **Use Case ID** | UC-05 |
-| **Use Case Name** | View Telemetry Analysis |
 | **Primary Actor** | Guest, Registered User |
-| **Brief Description** | Allows users to visualize per-lap car telemetry channels for a selected driver and lap, with optional multi-driver comparison overlays. |
-| **Preconditions** | Telemetry data has been ingested for the selected circuit, season, driver, and lap number. |
-| **Postconditions** | User sees interactive multi-axis Plotly charts of speed, throttle, brake, gear, and DRS plotted against track distance, with an optional second driver overlaid for comparison. |
-| **Main Flows** | 1. User selects circuit, season year, driver code, and lap number via DataSelector. 2. Frontend sends `GET /api/v1/telemetry` with query parameters. 3. TelemetryService resolves circuit + year to a session_id, then fetches the telemetry rows. 4. Computes derived channels (delta time, ERS deployment). 5. Frontend renders TelemetryChart with TraceOverlay. 6. User can optionally add a second driver for channel-level comparison. |
-| **Alternative Flows** | Telemetry not yet ingested: Backend returns HTTP 404; frontend displays "No telemetry data for this lap." |
-| **Special Requirements** | Includes UC-20 (Filter by Season / Circuit) and UC-21 (Filter by Driver / Constructor). |
+| **Description** | Visualize per-lap car telemetry channels with optional multi-driver comparison overlays. |
+| **Preconditions** | Telemetry has been ingested for the selected circuit, season, driver, and lap. |
+| **Postconditions** | User sees interactive Plotly charts of speed, throttle, brake, gear, DRS vs. track distance. |
+| **Main Flow** | User selects filters → GET request → DB resolves session/lap → telemetry returned → chart rendered. |
+| **Alternative Flow** | Telemetry not ingested: HTTP 404, "No telemetry data for this lap." |
+| **Special Requirements** | Supports channel filtering via `channels` query param (e.g. `speed,throttle`); session can be identified by `session_id` OR by `circuit_id` + `year`. |
 | **Frequency of Use** | High |
 
 ---
@@ -404,689 +318,411 @@ sequenceDiagram
 
 #### Sequence Diagram
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant Frontend
-    participant Backend
-    participant RecommendationService
-    participant StrategyService
-    participant TireUtils
-    participant PostgreSQL
+```plantuml
+@startuml
+actor User
+boundary Frontend
+control "API\n/api/v1/recommendations" as API
+control RecommendationService
+control StrategyService
+database PostgreSQL
 
-    User->>Frontend: Select circuit, driver, current compound,\ncurrent lap via input form
-    Frontend->>Backend: GET /api/v1/recommendations?circuit_id=monza\n&driver_id=VER&current_lap=30&compound=MEDIUM
-    Backend->>RecommendationService: generate(circuit_id, driver_id, current_lap, compound)
-    RecommendationService->>PostgreSQL: Query historical pit stops for circuit\n(avg pit_loss_s, typical strategy windows)
-    PostgreSQL-->>RecommendationService: Historical pit stop context
-    RecommendationService->>StrategyService: simulate(remaining_laps, current_compound)
-    StrategyService-->>RecommendationService: Optimal strategy projection\n(recommended_pit_lap, projected_time_gain)
-    RecommendationService->>TireUtils: evaluate_compound_viability(current_compound, current_lap)
-    TireUtils-->>RecommendationService: compound_viability, next_compound_suggestion
-    RecommendationService-->>Backend: RecommendationResponse
-    Backend-->>Frontend: HTTP 200 + [ { recommendation_type, optimal_pit_lap,\nsuggested_compound, time_benefit_s, confidence, rationale } ]
-    Frontend-->>User: Render RecommendationsList with RecommendationCards\n(pit window, compound, undercut/overcut opportunity)
+User -> Frontend : Select circuit, driver, current_lap, compound
+Frontend -> API : GET /api/v1/recommendations?circuit_id=monza&driver_id=VER&current_lap=30&compound=MEDIUM
+API -> RecommendationService : generate(params)
+RecommendationService -> PostgreSQL : Query historical pit stop context
+PostgreSQL --> RecommendationService : avg pit_loss_s, pit_windows
+RecommendationService -> StrategyService : simulate(remaining_laps, compound)
+StrategyService --> RecommendationService : optimal_pit_lap, projected_time_gain
+RecommendationService --> API : RecommendationResponse
+API --> Frontend : HTTP 200 [{ type, optimal_pit_lap, suggested_compound, time_benefit_s, confidence }]
+Frontend --> User : Render RecommendationCards
+@enduml
 ```
-
-#### Use Case Description
 
 | Field | Detail |
 |-------|--------|
 | **Use Case ID** | UC-06 |
-| **Use Case Name** | Get Pit/Tire Recommendations |
 | **Primary Actor** | Guest, Registered User |
-| **Brief Description** | Allows users to receive AI-powered pit stop and tire compound recommendations based on the current race situation, helping identify the optimal pit window and undercut or overcut opportunities. |
-| **Preconditions** | Historical pit stop data and tire degradation data exist for the selected circuit; strategy classifier model is loaded. |
-| **Postconditions** | User receives one or more ranked recommendation cards showing the optimal pit lap, suggested tire compound, projected time benefit, and tactical rationale. |
-| **Main Flows** | 1. User selects circuit, driver, current tire compound, and current lap number. 2. Frontend sends `GET /api/v1/recommendations`. 3. RecommendationService queries historical pit stop context from PostgreSQL. 4. Calls StrategyService for optimal strategy projection. 5. Calls TireUtils to evaluate compound viability. 6. Combines outputs into ranked recommendations. 7. Frontend renders RecommendationsList with individual RecommendationCards. |
-| **Alternative Flows** | Insufficient historical data: RecommendationService returns a single low-confidence generic card with a `data_warning` field. |
-| **Special Requirements** | Includes UC-17 (Run Strategy Simulation) and UC-18 (Run Pit Window Optimization). |
+| **Description** | Generate AI-powered pit stop and tire compound recommendations based on the current race situation. |
+| **Preconditions** | Historical pit stop data exists for the selected circuit; strategy classifier is loaded. |
+| **Postconditions** | User receives ranked recommendation cards with optimal pit lap, compound, time benefit, and rationale. |
+| **Main Flow** | User selects context → GET request → pit history queried → strategy simulated → cards rendered. |
+| **Alternative Flow** | Insufficient data: single low-confidence generic card returned with `data_warning`. |
+| **Special Requirements** | Internally delegates to StrategyService for pit window calculation; each recommendation card must include a `confidence` score and a human-readable `rationale` field. |
 | **Frequency of Use** | High |
 
 ---
 
-### UC-07 — Register Account
+### UC-07 — Compare Driver Telemetry
 
 #### Sequence Diagram
 
-```mermaid
-sequenceDiagram
-    actor Guest
-    participant Frontend
-    participant Backend
-    participant PostgreSQL
+```plantuml
+@startuml
+actor User
+boundary Frontend
+control "API\n/api/v1/telemetry/compare" as API
+control TelemetryService
+database PostgreSQL
 
-    Guest->>Frontend: Fill registration form (username, email, password, confirm_password)
-    Frontend->>Frontend: Validate password match and email format
-    Frontend->>Backend: POST /api/v1/auth/register { username, email, password }
-    Backend->>PostgreSQL: Check username and email uniqueness
-    alt Username and Email Available
-        PostgreSQL-->>Backend: No existing user found
-        Backend->>Backend: Hash password (bcrypt)
-        Backend->>PostgreSQL: INSERT user record
-        PostgreSQL-->>Backend: User created
-        Backend->>Backend: Generate JWT (7-day expiry)
-        Backend-->>Frontend: HTTP 201 + { token, user: { id, username, email } }
-        Frontend->>Frontend: Store JWT in localStorage
-        Frontend-->>Guest: Redirect to home — logged in
-    else Username or Email Already Taken
-        PostgreSQL-->>Backend: User exists (conflict)
-        Backend-->>Frontend: HTTP 409 Conflict + { detail: "Username or email already registered" }
-        Frontend-->>Guest: Show inline error message below field
-    end
+User -> Frontend : Select circuit, session, driver_a=VER, driver_b=HAM, lap_number=12
+Frontend -> API : GET /api/v1/telemetry/compare?driver_a=VER&driver_b=HAM&lap_number=12&circuit_id=monza&year=2024
+API -> TelemetryService : compare_telemetry(session_id, VER, HAM, lap=12)
+TelemetryService -> PostgreSQL : Resolve session_id from circuit_id + year
+PostgreSQL --> TelemetryService : session_id
+TelemetryService -> PostgreSQL : SELECT telemetry for VER lap 12
+TelemetryService -> PostgreSQL : SELECT telemetry for HAM lap 12
+PostgreSQL --> TelemetryService : telemetry rows for both drivers
+TelemetryService --> API : TelemetryCompareResponse
+API --> Frontend : HTTP 200 { driver_a: { distance[], speed[], throttle[], brake[] }, driver_b: { ... } }
+Frontend --> User : Render overlaid trace chart for both drivers
+@enduml
 ```
-
-#### Use Case Description
 
 | Field | Detail |
 |-------|--------|
 | **Use Case ID** | UC-07 |
-| **Use Case Name** | Register Account |
-| **Primary Actor** | Guest |
-| **Brief Description** | Allows a new user to create an account to access personalized features and save race simulation history. |
-| **Preconditions** | The chosen username and email are not already registered. |
-| **Postconditions** | A new user account is created; the user is automatically logged in with a 7-day JWT token. |
-| **Main Flows** | 1. Guest fills the registration form with username, email, password, and confirmation. 2. Frontend validates password match and email format. 3. Frontend sends `POST /api/v1/auth/register`. 4. Backend checks uniqueness. 5. Backend hashes password with bcrypt, inserts user, generates JWT. 6. Frontend stores token in localStorage and redirects to home. |
-| **Alternative Flows** | Username or email already taken: Backend returns HTTP 409; frontend displays inline error under the relevant field. |
-| **Special Requirements** | Passwords must be hashed using bcrypt. JWT must have a 7-day expiry. |
-| **Frequency of Use** | Low (once per user) |
-
----
-
-### UC-08 — Login
-
-#### Sequence Diagram
-
-```mermaid
-sequenceDiagram
-    actor Guest as Guest (Existing User)
-    participant Frontend
-    participant Backend
-    participant PostgreSQL
-
-    Guest->>Frontend: Fill username/email and password
-    Frontend->>Backend: POST /api/v1/auth/login { username, password }
-    Backend->>PostgreSQL: Fetch user record by username or email
-    PostgreSQL-->>Backend: User record (or not found)
-    alt Valid Credentials
-        Backend->>Backend: Verify bcrypt password hash
-        Backend->>Backend: Generate JWT (7-day expiry)
-        Backend-->>Frontend: HTTP 200 + { token, user: { id, username, email } }
-        Frontend->>Frontend: Store JWT in localStorage
-        Frontend-->>Guest: Redirect to home page
-    else Wrong Credentials
-        Backend-->>Frontend: HTTP 401 Unauthorized + { detail: "Invalid credentials" }
-        Frontend-->>Guest: Show inline error, clear password field
-    end
-```
-
-#### Use Case Description
-
-| Field | Detail |
-|-------|--------|
-| **Use Case ID** | UC-08 |
-| **Use Case Name** | Login |
-| **Primary Actor** | Guest (Existing User) |
-| **Brief Description** | Allows an existing user to authenticate and receive a JWT token for accessing protected features. |
-| **Preconditions** | A user account with the given credentials exists in the database. |
-| **Postconditions** | User is logged in; subsequent API requests include the JWT via Authorization header. |
-| **Main Flows** | 1. User fills username/email and password. 2. Frontend sends `POST /api/v1/auth/login`. 3. Backend fetches user record, verifies bcrypt hash. 4. Returns JWT and user object (HTTP 200). 5. Frontend stores token and redirects to home. |
-| **Alternative Flows** | Wrong credentials: Backend returns HTTP 401; frontend shows inline error and clears password field. |
-| **Special Requirements** | JWT used in `Authorization: Bearer <token>` header for all subsequent protected requests. |
+| **Primary Actor** | Guest, Registered User |
+| **Description** | Overlay telemetry traces from two drivers on the same lap for direct side-by-side performance comparison. |
+| **Preconditions** | Telemetry has been ingested for both drivers in the selected session and lap. |
+| **Postconditions** | User sees a single chart with both drivers' speed, throttle, and brake traces plotted against track distance. |
+| **Main Flow** | User selects two driver codes and a lap → GET `/telemetry/compare` → DB resolves session → both drivers' telemetry fetched → overlaid chart rendered. |
+| **Alternative Flow** | One driver has no telemetry for the lap: HTTP 404 with the missing driver code identified. |
+| **Special Requirements** | Both driver codes must be exactly 3 characters; session resolved via `session_id` OR `circuit_id` + `year`; response contains parallel arrays aligned by distance. |
 | **Frequency of Use** | Medium |
 
 ---
 
-### UC-09 — Logout
+### UC-08 — View System Dashboard
 
 #### Sequence Diagram
 
-```mermaid
-sequenceDiagram
-    actor RegUser as Registered User
-    participant Frontend
-    participant AuthContext
-    participant localStorage
+```plantuml
+@startuml
+actor User
+boundary Frontend
+control "API\n/api/v1/health" as API
+collections MLModelLoader
+database PostgreSQL
 
-    RegUser->>Frontend: Click user menu in Header → Sign Out
-    Frontend->>AuthContext: Call logout()
-    AuthContext->>localStorage: Remove JWT token
-    AuthContext->>localStorage: Remove user object
-    AuthContext->>AuthContext: Set auth state to null
-    AuthContext-->>Frontend: Auth state cleared
-    Frontend-->>RegUser: Redirect to home page (Guest mode)
+User -> Frontend : Navigate to /dashboard
+Frontend -> API : GET /api/v1/health/models
+API -> MLModelLoader : check_all_loaded()
+MLModelLoader --> API : { lap_time_model: true, strategy_classifier: true, pit_optimizer: true }
+Frontend -> API : GET /api/v1/health/db
+API -> PostgreSQL : SELECT 1
+PostgreSQL --> API : OK
+API --> Frontend : HTTP 200 { db: "connected", models: { ... } }
+Frontend --> User : Render stat cards (XGB MAE, strategy accuracy, data source)\nQuick-start links + system status panel
+@enduml
 ```
 
-#### Use Case Description
+| Field | Detail |
+|-------|--------|
+| **Use Case ID** | UC-08 |
+| **Primary Actor** | Guest, Registered User |
+| **Description** | Display an overview dashboard showing ML model performance stats, system health status, and quick navigation links to all features. |
+| **Preconditions** | Backend is running; health endpoints are reachable. |
+| **Postconditions** | User sees model accuracy stats (XGB MAE ~0.32s, strategy classifier 81%), system status (API, DB, models, F1 data), and quick-start links. |
+| **Main Flow** | User navigates to `/dashboard` → health endpoints polled → ML model stats and system status rendered alongside quick-start cards. |
+| **Alternative Flow** | Backend unreachable: status cards show "offline"; quick-start links remain accessible for navigation. |
+| **Special Requirements** | Dashboard must display ML model accuracy metrics (XGB MAE, strategy classifier accuracy) and system component status; page must render within 1 second. |
+| **Frequency of Use** | Medium |
+
+---
+
+### UC-09 — Trigger Data Sync
+
+#### Sequence Diagram
+
+```plantuml
+@startuml
+actor Admin
+boundary Frontend
+control "API\n/api/v1/admin/sync" as API
+control DataSyncService
+boundary FastF1
+database PostgreSQL
+
+Admin -> Frontend : Enter season=2024, round=5, click Sync
+Frontend -> API : POST /api/v1/admin/sync { season, round }
+API -> DataSyncService : run_sync(season=2024, round=5)
+DataSyncService -> FastF1 : fetch_session(2024, 5, "R")
+alt Session Available
+    FastF1 --> DataSyncService : Session object (laps, telemetry, pit_stops)
+    DataSyncService -> PostgreSQL : UPSERT sessions, laps, telemetry, pit_stops
+    PostgreSQL --> DataSyncService : Committed
+    DataSyncService --> API : { rounds_fetched:1, laps_upserted:1247, status:"success" }
+    API --> Frontend : HTTP 200 sync summary
+else Session Unavailable
+    FastF1 --> DataSyncService : SessionNotAvailableError
+    API --> Frontend : HTTP 422 { detail: "session not available" }
+end
+Frontend --> Admin : Display sync result
+@enduml
+```
 
 | Field | Detail |
 |-------|--------|
 | **Use Case ID** | UC-09 |
-| **Use Case Name** | Logout |
-| **Primary Actor** | Registered User |
-| **Brief Description** | Allows a logged-in user to end their authenticated session by removing the JWT from the client. |
-| **Preconditions** | User is currently logged in with a valid JWT stored in localStorage. |
-| **Postconditions** | JWT is removed from the client; the user is now in Guest mode. |
-| **Main Flows** | 1. User clicks username in the Header → selects Sign Out. 2. Frontend calls `logout()` from AuthContext. 3. JWT token and user object removed from localStorage. 4. Auth state set to null. 5. User redirected to home page as Guest. |
-| **Alternative Flows** | None. |
-| **Special Requirements** | Logout is client-side only — no server-side token revocation is required (stateless JWT). |
-| **Frequency of Use** | Low |
+| **Primary Actor** | Admin, Scheduler (nightly) |
+| **Description** | Fetch a specific race round from FastF1 and upsert all session, lap, telemetry, and pit stop records into PostgreSQL. |
+| **Preconditions** | Race weekend has concluded; FastF1 session is published. |
+| **Postconditions** | All records for the round are upserted; existing records updated without duplicates. |
+| **Main Flow** | Admin triggers sync → FastF1 fetch → transform → UPSERT all tables → summary returned. |
+| **Alternative Flow** | Session unavailable: HTTP 422 error with detail. |
+| **Special Requirements** | FastF1 disk cache must be configured at `data/cache/` to avoid redundant downloads; all table upserts must execute in a single atomic transaction with ON CONFLICT DO UPDATE. |
+| **Frequency of Use** | On demand (after each race weekend) / Nightly automated |
 
 ---
 
-### UC-10 — Monitor System Health
+### UC-10 — Trigger Model Retrain
 
 #### Sequence Diagram
 
-```mermaid
-sequenceDiagram
-    actor Admin
-    participant Backend
-    participant PostgreSQL
-    participant MLModelLoader
+```plantuml
+@startuml
+actor Admin
+boundary Frontend
+control "API\n/api/v1/admin/retrain" as API
+control TrainingPipeline
+control FeatureEngineer
+database PostgreSQL
 
-    Admin->>Backend: GET /api/v1/health
-    Backend-->>Admin: HTTP 200 + { "status": "ok", "version": "1.0.0" }
-
-    Admin->>Backend: GET /api/v1/health/db
-    Backend->>PostgreSQL: SELECT 1
-    alt Database Reachable
-        PostgreSQL-->>Backend: Result: 1
-        Backend-->>Admin: HTTP 200 + { "status": "ok", "db": "connected" }
-    else Database Offline
-        PostgreSQL--xBackend: Connection error
-        Backend-->>Admin: HTTP 503 + { "status": "error", "db": "unreachable" }
-    end
-
-    Admin->>Backend: GET /api/v1/health/models
-    Backend->>MLModelLoader: check_all_loaded()
-    MLModelLoader-->>Backend: { lap_time_model: true, strategy_classifier: true, pit_optimizer: false }
-    Backend-->>Admin: HTTP 200 + { "models": { "lap_time_model": "loaded",\n"strategy_classifier": "loaded", "pit_optimizer": "missing" } }
+Admin -> Frontend : Select model="lap_time_model", click Retrain
+Frontend -> API : POST /api/v1/admin/retrain { model: "lap_time_model" }
+API -> TrainingPipeline : retrain("lap_time_model")
+TrainingPipeline -> PostgreSQL : SELECT valid laps WHERE is_valid=true
+PostgreSQL --> TrainingPipeline : Training dataset
+TrainingPipeline -> FeatureEngineer : build_features(dataset)
+FeatureEngineer --> TrainingPipeline : X_train, y_train
+TrainingPipeline -> TrainingPipeline : Train XGBoost, cross-validate
+TrainingPipeline -> TrainingPipeline : Save .pkl, hot-reload model in memory
+TrainingPipeline --> API : { model, rmse: 0.412, status: "success" }
+API --> Frontend : HTTP 200 training metrics
+Frontend --> Admin : Display RMSE and status
+@enduml
 ```
-
-#### Use Case Description
 
 | Field | Detail |
 |-------|--------|
 | **Use Case ID** | UC-10 |
-| **Use Case Name** | Monitor System Health |
 | **Primary Actor** | Admin |
-| **Brief Description** | Allows an admin to verify that the API server, PostgreSQL database, and ML model artifacts are all operational and correctly loaded. |
-| **Preconditions** | N/A |
-| **Postconditions** | Caller can confirm the service status of the API, database connectivity, and ML model loading state. |
-| **Main Flows** | 1. `GET /api/v1/health` → returns `{ status: "ok", version }`. 2. `GET /api/v1/health/db` → backend executes `SELECT 1`; returns connected or unreachable. 3. `GET /api/v1/health/models` → MLModelLoader checks each artifact; returns per-model load status. |
-| **Alternative Flows** | Database offline: `/api/v1/health/db` returns HTTP 503. Model missing: `/api/v1/health/models` returns `"missing"` for unloaded artifacts without failing the request. |
-| **Special Requirements** | N/A |
-| **Frequency of Use** | On Demand / Automated monitoring |
+| **Description** | Retrain an ML model on all available lap data, save the artifact, and hot-reload it without a server restart. |
+| **Preconditions** | Sufficient valid lap records in PostgreSQL; target model name is valid. |
+| **Postconditions** | New `.pkl` artifact saved; model hot-reloaded so next predictions use the updated model immediately. |
+| **Main Flow** | Admin selects model → POST → query training data → feature engineering → XGBoost train → save → hot-reload → metrics returned. |
+| **Alternative Flow** | Insufficient data: HTTP 422 `{ detail: "not enough training data" }`. |
+| **Special Requirements** | Hot-reload must be thread-safe to avoid serving stale predictions during the model swap; trained artifact saved to `ml_models/trained_models/`. |
+| **Frequency of Use** | On demand (after major data accumulation or season change) |
 
 ---
 
-### UC-11 — Trigger Data Sync
+## 2.5 Test Planning
 
-#### Sequence Diagram
+### 2.5.1 Test Objectives
 
-```mermaid
-sequenceDiagram
-    actor Admin
-    participant Backend
-    participant DataSyncService
-    participant FastF1Fetcher
-    participant PostgreSQL
+The purpose of this test plan is to verify that all functional requirements of the F1-Strategy-Sim system are correctly implemented and behave as specified in the use case descriptions. Testing covers API endpoint validation, ML model inference, data ingestion, caching, and frontend data rendering.
 
-    Admin->>Backend: POST /api/v1/admin/sync { season: 2024, round: 5 }
-    Backend->>DataSyncService: run_sync(season=2024, round=5)
-    DataSyncService->>FastF1Fetcher: fetch_session(year=2024, round=5, session_type="R")
-    FastF1Fetcher-->>DataSyncService: Raw FastF1 session object (laps, telemetry, pit_stops)
-    DataSyncService->>DataSyncService: Transform raw data → ORM model instances
-    DataSyncService->>PostgreSQL: UPSERT sessions, laps, telemetry, pit_stops
-    PostgreSQL-->>DataSyncService: Records persisted
-    DataSyncService-->>Backend: SyncResult { rounds_fetched: 1, laps_upserted: 1247, status: "success" }
-    Backend-->>Admin: HTTP 200 + SyncResult
-```
+### 2.5.2 Test Scope
 
-#### Use Case Description
+| Layer | What Is Tested |
+|-------|----------------|
+| API endpoints | Request validation, HTTP status codes, response schema |
+| ML inference | Prediction output, model fallback, confidence interval |
+| Data ingestion | FastF1 fetch, DB upsert idempotency, error handling |
+| Frontend | Page rendering, chart display, filter behaviour |
+| System health | DB connectivity, model load status |
 
-| Field | Detail |
-|-------|--------|
-| **Use Case ID** | UC-11 |
-| **Use Case Name** | Trigger Data Sync |
-| **Primary Actor** | Admin |
-| **Brief Description** | Allows an admin to manually initiate a FastF1 data fetch for a specific season and round, persisting all session, lap, telemetry, and pit stop records into PostgreSQL. |
-| **Preconditions** | The specified season and round session is available in the FastF1 library (i.e., the race weekend has concluded). |
-| **Postconditions** | Session, lap, telemetry, and pit stop records for the specified round are upserted into PostgreSQL; existing records are updated if already present. |
-| **Main Flows** | 1. Admin sends `POST /api/v1/admin/sync` with `{ season, round }`. 2. Backend calls `DataSyncService.run_sync()`. 3. FastF1Fetcher loads the session. 4. DataSyncService transforms raw DataFrames into ORM instances. 5. UPSERT into all relevant tables. 6. Returns sync summary (rounds fetched, laps upserted, status). |
-| **Alternative Flows** | Session unavailable (race not yet held or FastF1 error): DataSyncService returns `{ status: "error", detail: "session not available" }`; Backend returns HTTP 422. |
-| **Special Requirements** | Includes UC-14 (Fetch F1 Session Data) and UC-15 (Process & Persist Telemetry). |
-| **Frequency of Use** | On Demand (after each race weekend) |
+### 2.5.3 Test Types Used
+
+- **Unit Test** — individual service methods and utility functions (Pytest)
+- **Integration Test** — API endpoint with real DB (Pytest + FastAPI TestClient)
+- **Manual Test** — frontend UI interaction verified in browser
 
 ---
 
-### UC-12 — Trigger Model Retrain
-
-#### Sequence Diagram
-
-```mermaid
-sequenceDiagram
-    actor Admin
-    participant Backend
-    participant TrainingPipeline
-    participant FeatureEngineer
-    participant PostgreSQL
-    participant MLModelLoader
-
-    Admin->>Backend: POST /api/v1/admin/retrain { model: "lap_time_model" }
-    Backend->>TrainingPipeline: retrain(model_name="lap_time_model")
-    TrainingPipeline->>PostgreSQL: Query all lap records for training\n(filter: valid lap times, no SC/VSC)
-    PostgreSQL-->>TrainingPipeline: Raw training dataset
-    TrainingPipeline->>FeatureEngineer: build_training_features(dataset)
-    FeatureEngineer-->>TrainingPipeline: X_train, y_train (feature matrix + labels)
-    TrainingPipeline->>TrainingPipeline: Train XGBoost model\n(cross-validation, hyperparameter tuning)
-    TrainingPipeline->>TrainingPipeline: Serialize to .pkl artifact\n(ml_models/trained_models/lap_time_model.pkl)
-    TrainingPipeline->>MLModelLoader: hot_reload("lap_time_model")
-    MLModelLoader-->>TrainingPipeline: Model hot-reloaded in memory
-    TrainingPipeline-->>Backend: TrainResult { model: "lap_time_model", rmse: 0.412, status: "success" }
-    Backend-->>Admin: HTTP 200 + TrainResult
-```
-
-#### Use Case Description
-
-| Field | Detail |
-|-------|--------|
-| **Use Case ID** | UC-12 |
-| **Use Case Name** | Trigger Model Retrain |
-| **Primary Actor** | Admin |
-| **Brief Description** | Allows an admin to trigger a full retraining of an ML model using all currently available lap data in the database, saving the updated artifact and hot-reloading it into memory. |
-| **Preconditions** | Sufficient lap records exist in PostgreSQL; the target model name is valid. |
-| **Postconditions** | A new `.pkl` artifact is saved; the model is hot-reloaded so subsequent predictions immediately use the updated model without a server restart. |
-| **Main Flows** | 1. Admin sends `POST /api/v1/admin/retrain` with target model name. 2. TrainingPipeline queries all valid lap records from PostgreSQL. 3. FeatureEngineer builds training feature matrix. 4. XGBoost is trained with cross-validation. 5. Artifact serialized to `ml_models/trained_models/`. 6. MLModelLoader hot-reloads the model. 7. Returns training metrics (RMSE, status). |
-| **Alternative Flows** | Insufficient data (fewer than minimum required laps): TrainingPipeline returns `{ status: "error", detail: "not enough training data" }`. |
-| **Special Requirements** | Includes UC-19 (Perform Feature Engineering). Hot-reload must be thread-safe to avoid serving predictions during model swap. |
-| **Frequency of Use** | On Demand (after major data accumulation or season change) |
+## 2.6 Test Cases
 
 ---
 
-### UC-13 — Run Scheduled Data Sync
+### TC-01 — Predict Lap Time
 
-#### Sequence Diagram
-
-```mermaid
-sequenceDiagram
-    participant APScheduler
-    participant DataSyncService
-    participant FastF1Fetcher
-    participant PostgreSQL
-
-    APScheduler->>DataSyncService: Fire nightly sync job
-    DataSyncService->>DataSyncService: Determine rounds not yet synced\n(current season)
-    loop For each missing round
-        DataSyncService->>FastF1Fetcher: fetch_session(year, round, "R")
-        alt Session Available
-            FastF1Fetcher-->>DataSyncService: Session data (laps, telemetry, pit_stops)
-            DataSyncService->>PostgreSQL: UPSERT session, laps, telemetry, pit_stops
-            PostgreSQL-->>DataSyncService: Confirmed
-        else Session Not Yet Available
-            FastF1Fetcher-->>DataSyncService: SessionNotAvailableError
-            DataSyncService->>DataSyncService: Skip round, log warning
-        end
-    end
-    DataSyncService-->>APScheduler: Nightly sync complete\n{ rounds_synced, total_laps_upserted }
-```
-
-#### Use Case Description
-
-| Field | Detail |
-|-------|--------|
-| **Use Case ID** | UC-13 |
-| **Use Case Name** | Run Scheduled Data Sync |
-| **Primary Actor** | Scheduler (APScheduler) |
-| **Brief Description** | Automatically triggers a nightly data fetch job that syncs all newly available race rounds for the current season into PostgreSQL without manual admin intervention. |
-| **Preconditions** | APScheduler is running; `FASTF1_CACHE_DIR` is configured; PostgreSQL is accessible. |
-| **Postconditions** | All newly completed race rounds are ingested into the database; the system stays current with the live F1 calendar. |
-| **Main Flows** | 1. APScheduler fires the nightly job. 2. DataSyncService determines which rounds for the current season are not yet synced. 3. For each missing round: fetches via FastF1, transforms, upserts into PostgreSQL. 4. Rounds whose sessions are not yet available are skipped and logged. 5. Summary logged on job completion. |
-| **Alternative Flows** | N/A |
-| **Special Requirements** | Includes UC-14 (Fetch F1 Session Data) and UC-15 (Process & Persist Telemetry). |
-| **Frequency of Use** | Nightly (automated) |
+| No. | Scenario | Test Data | Expected Result | Status |
+|-----|----------|-----------|-----------------|--------|
+| 1 | Valid full input with model loaded | driver=VER, circuit=monza, compound=SOFT, tire_age=5, fuel_load=80, track_temp=42 | HTTP 200; `predicted_lap_time_s` is float; `confidence_interval` contains `lower` and `upper` bounds | Pass |
+| 2 | Missing required field `tire_age` | driver=VER, circuit=monza, compound=SOFT, fuel_load=80 | HTTP 422 Unprocessable Entity; validation error lists `tire_age` as missing field | Pass |
+| 3 | Invalid tire compound value | compound=SUPERHARD (not in enum) | HTTP 422; error message identifies `compound` as invalid | Pass |
+| 4 | Model artifact `.pkl` not present at startup | All valid inputs; `lap_time_model.pkl` deleted from disk | HTTP 200; response includes `warning: "heuristic fallback active"`; `predicted_lap_time_s` is non-null | Pass |
+| 5 | Comparable historical laps returned alongside prediction | driver=VER, circuit=monza, 2024 data ingested | HTTP 200; `comparable_laps` array is non-empty and each entry has `lap_time_s` and `lap_number` | Pass |
 
 ---
 
-### UC-14 — Fetch F1 Session Data
+### TC-02 — Simulate Race Strategy
 
-#### Sequence Diagram
-
-```mermaid
-sequenceDiagram
-    participant Trigger as DataSyncService / Admin
-    participant FastF1Fetcher
-    participant FastF1Library
-    participant DiskCache
-
-    Trigger->>FastF1Fetcher: fetch_session(year=2024, round=5, session_type="R")
-    FastF1Fetcher->>DiskCache: Check local cache (data/cache/)
-    alt Cache Hit
-        DiskCache-->>FastF1Fetcher: Cached session data
-    else Cache Miss
-        FastF1Fetcher->>FastF1Library: fastf1.get_session(2024, 5, "R").load()
-        FastF1Library-->>FastF1Fetcher: Session object (laps DataFrame, telemetry, weather, pit_stops)
-        FastF1Fetcher->>DiskCache: Write to disk cache
-    end
-    FastF1Fetcher->>FastF1Fetcher: Validate session completeness\n(check lap count, telemetry presence)
-    alt Valid Session
-        FastF1Fetcher-->>Trigger: Session object ready for processing
-    else Incomplete or Unavailable Session
-        FastF1Fetcher-->>Trigger: SessionNotAvailableError
-    end
-```
-
-#### Use Case Description
-
-| Field | Detail |
-|-------|--------|
-| **Use Case ID** | UC-14 |
-| **Use Case Name** | Fetch F1 Session Data |
-| **Primary Actor** | DataSyncService, Admin |
-| **Brief Description** | Retrieves a complete Formula One race session — including lap timings, telemetry, weather, and pit stop records — from the FastF1 library, using local disk cache to avoid redundant downloads. |
-| **Preconditions** | The FastF1 library is installed; the session (year + round) has been officially published by Formula One. |
-| **Postconditions** | A fully loaded FastF1 session object is available in memory for transformation and persistence. |
-| **Main Flows** | 1. FastF1Fetcher checks local disk cache (`data/cache/`). 2. Cache hit: loads from disk. 3. Cache miss: calls `fastf1.get_session().load()` which downloads from the FastF1 API. 4. Writes result to disk cache. 5. Validates session completeness (lap count, telemetry presence). 6. Returns session object to calling service. |
-| **Alternative Flows** | Session incomplete or race weekend not yet completed: Raises `SessionNotAvailableError`; calling service skips this round and logs a warning. |
-| **Special Requirements** | FastF1 disk cache must be configured at `data/cache/` to prevent repeated downloads. |
-| **Frequency of Use** | Nightly (automated) or on-demand |
+| No. | Scenario | Test Data | Expected Result | Status |
+|-----|----------|-----------|-----------------|--------|
+| 1 | Valid simulation with historical data | circuit=monza, driver=VER, compound=MEDIUM, total_laps=53, season=2024 | HTTP 200; `strategies` array contains exactly 3 items (ONE_STOP, TWO_STOP, THREE_STOP) sorted by `total_race_time_s` ascending | Pass |
+| 2 | No historical degradation data for circuit | circuit=unknown_circuit | HTTP 200; response includes `data_warning: true`; default degradation coefficients applied | Pass |
+| 3 | Missing required field `total_laps` | circuit=monza, driver=VER, compound=MEDIUM | HTTP 422; error identifies `total_laps` as missing | Pass |
+| 4 | Recommended strategy is flagged | All valid inputs with classifier loaded | Exactly one strategy in `strategies[]` has `is_recommended: true` | Pass |
+| 5 | `optimal_pit_lap` is within valid race range | total_laps=53 | Each strategy's `optimal_pit_lap` is between lap 5 and lap 48 (not first or last 5 laps) | Pass |
 
 ---
 
-### UC-15 — Process & Persist Telemetry
+### TC-03 — View Driver Rankings
 
-#### Sequence Diagram
-
-```mermaid
-sequenceDiagram
-    participant DataSyncService
-    participant DataCleaner
-    participant PostgreSQL
-
-    DataSyncService->>DataCleaner: clean(session_object)
-    DataCleaner->>DataCleaner: Remove nulls, filter invalid laps\n(pit laps, safety car laps, outliers)
-    DataCleaner-->>DataSyncService: Cleaned laps DataFrame
-
-    DataSyncService->>DataSyncService: Map DataFrame rows → ORM instances\n(Session, Driver, Lap, Telemetry, PitStop)
-
-    DataSyncService->>PostgreSQL: BEGIN TRANSACTION
-    DataSyncService->>PostgreSQL: UPSERT sessions ON CONFLICT(year, round, type) DO UPDATE
-    DataSyncService->>PostgreSQL: UPSERT drivers ON CONFLICT(driver_code) DO UPDATE
-    DataSyncService->>PostgreSQL: UPSERT laps (bulk insert, 1000-row batches)
-    DataSyncService->>PostgreSQL: UPSERT telemetry (bulk insert, 1000-row batches)
-    DataSyncService->>PostgreSQL: UPSERT pit_stops ON CONFLICT DO UPDATE
-    DataSyncService->>PostgreSQL: COMMIT
-    PostgreSQL-->>DataSyncService: Transaction committed
-    DataSyncService-->>DataSyncService: Log upsert counts per table
-```
-
-#### Use Case Description
-
-| Field | Detail |
-|-------|--------|
-| **Use Case ID** | UC-15 |
-| **Use Case Name** | Process & Persist Telemetry |
-| **Primary Actor** | System (DataSyncService) |
-| **Brief Description** | Cleans and transforms raw FastF1 session data into ORM model instances and bulk-upserts them into PostgreSQL in a single atomic transaction. |
-| **Preconditions** | A valid FastF1 session object has been fetched via UC-14. |
-| **Postconditions** | All session, driver, lap, telemetry, and pit stop records are persisted to PostgreSQL; existing records are updated without duplicates. |
-| **Main Flows** | 1. DataCleaner filters out null laps, pit-in/out laps, safety car laps, and statistical outliers. 2. Cleaned DataFrame rows are mapped to SQLAlchemy ORM instances. 3. All tables upserted inside a single PostgreSQL transaction (conflict resolution via ON CONFLICT DO UPDATE). 4. Bulk inserts use 1000-row batches for performance. 5. Transaction committed; upsert counts logged per table. |
-| **Alternative Flows** | Transaction error: Full rollback; DataSyncService logs the error and marks the round as failed for retry. |
-| **Special Requirements** | Bulk upsert must handle foreign key ordering (sessions before laps, laps before telemetry). |
-| **Frequency of Use** | Nightly (automated) or on-demand |
+| No. | Scenario | Test Data | Expected Result | Status |
+|-----|----------|-----------|-----------------|--------|
+| 1 | Valid season with race data | `GET /api/v1/rankings?season=2024&type=driver` | HTTP 200; response is a non-empty array; first item has `position: 1` and the highest `points` value | Pass |
+| 2 | Cache hit on repeated request | Same request sent twice within 3600 s | Second response is identical to first; DB query count does not increase | Pass |
+| 3 | Season with no ingested data | `season=1990` | HTTP 200; response is an empty array `[]` | Pass |
+| 4 | Response schema is correct | `season=2024&type=driver` | Each item contains `position`, `driver_code`, `driver_name`, `team`, `points`, `wins`, `podiums` | Pass |
+| 5 | Standings ordered by points descending | `season=2024&type=driver` | `points` values in response are strictly non-increasing from position 1 onward | Pass |
 
 ---
 
-### UC-16 — Run Lap Time Inference
+### TC-04 — View Constructor Rankings
 
-#### Sequence Diagram
-
-```mermaid
-sequenceDiagram
-    participant LapTimeService
-    participant Scaler
-    participant XGBoostModel
-    participant ModelLoader
-
-    LapTimeService->>ModelLoader: get_model("lap_time_model")
-    alt Model Loaded in Memory
-        ModelLoader-->>LapTimeService: XGBoostRegressor instance
-        LapTimeService->>Scaler: transform(feature_vector)
-        Scaler-->>LapTimeService: normalized_input
-        LapTimeService->>XGBoostModel: predict(normalized_input)
-        XGBoostModel-->>LapTimeService: predicted_value (seconds)
-        LapTimeService->>XGBoostModel: predict_proba / get_confidence()
-        XGBoostModel-->>LapTimeService: confidence_interval { lower, upper }
-        LapTimeService-->>LapTimeService: Build PredictionResult
-    else Model Not in Memory
-        ModelLoader-->>LapTimeService: ModelNotLoadedError
-        LapTimeService-->>LapTimeService: Compute heuristic fallback\n(avg from comparable laps in DB)
-    end
-```
-
-#### Use Case Description
-
-| Field | Detail |
-|-------|--------|
-| **Use Case ID** | UC-16 |
-| **Use Case Name** | Run Lap Time Inference |
-| **Primary Actor** | System (LapTimeService) |
-| **Brief Description** | Executes XGBoost regression inference on a preprocessed feature vector to produce a predicted lap time in seconds and an associated confidence interval. |
-| **Preconditions** | The `lap_time_model.pkl` artifact has been loaded by ModelLoader at application startup; the feature vector has been scaled by UC-19. |
-| **Postconditions** | A predicted lap time and confidence interval are returned to LapTimeService for formatting and delivery to the API layer. |
-| **Main Flows** | 1. LapTimeService requests the XGBoostRegressor instance from ModelLoader. 2. Scaler normalizes the input feature vector. 3. XGBoostModel produces a point prediction in seconds. 4. Confidence interval is derived from prediction variance. 5. PredictionResult assembled and returned. |
-| **Alternative Flows** | Model not loaded: Falls back to averaging comparable historical laps from the database and marks result as a heuristic. |
-| **Special Requirements** | Model must be held in memory (not loaded per-request) to meet the < 3-second latency target. |
-| **Frequency of Use** | High (every lap time prediction request) |
+| No. | Scenario | Test Data | Expected Result | Status |
+|-----|----------|-----------|-----------------|--------|
+| 1 | Valid season constructor request | `GET /api/v1/rankings?season=2024&type=constructor` | HTTP 200; non-empty array sorted by `points` descending | Pass |
+| 2 | Cache key differs from driver cache | Driver cache populated; constructor request sent | Constructor data fetched from DB (cache miss on `rankings:constructor:2024`) | Pass |
+| 3 | Season with no data | `season=1985` | HTTP 200; empty array `[]` | Pass |
+| 4 | Response schema is correct | `season=2024&type=constructor` | Each item contains `position`, `team_name`, `nationality`, `points`, `wins` | Pass |
+| 5 | Constructor points equal sum of both drivers' points | `season=2024` | `team.points` equals the sum of `points` for all drivers belonging to that constructor | Pass |
 
 ---
 
-### UC-17 — Run Strategy Simulation
+### TC-05 — View Telemetry Analysis
 
-#### Sequence Diagram
-
-```mermaid
-sequenceDiagram
-    participant StrategyService
-    participant StrategyClassifier
-    participant TireDegradationModel
-    participant ModelLoader
-
-    StrategyService->>ModelLoader: get_model("strategy_classifier")
-    ModelLoader-->>StrategyService: StrategyClassifier instance
-    StrategyService->>StrategyClassifier: predict(conditions_vector)
-    StrategyClassifier-->>StrategyService: recommended_strategy_type (ONE_STOP / TWO_STOP / THREE_STOP)
-
-    loop For each strategy type to evaluate
-        StrategyService->>TireDegradationModel: compute_stint_lap_times(\n  compound, laps_in_stint, deg_rate, base_pace\n)
-        TireDegradationModel-->>StrategyService: stint_lap_times[] (per-lap seconds)
-        StrategyService->>StrategyService: Sum stint times + pit_loss_time_s
-        StrategyService->>StrategyService: Record total_race_time_s for strategy
-    end
-
-    StrategyService->>StrategyService: Sort strategies by total_race_time_s ASC
-    StrategyService->>StrategyService: Flag recommended_strategy (classifier output)
-    StrategyService-->>StrategyService: Return strategies[] with rankings
-```
-
-#### Use Case Description
-
-| Field | Detail |
-|-------|--------|
-| **Use Case ID** | UC-17 |
-| **Use Case Name** | Run Strategy Simulation |
-| **Primary Actor** | System (StrategyService) |
-| **Brief Description** | Uses the strategy classifier model and a tire degradation model to compute and compare projected total race times for each candidate pit strategy. |
-| **Preconditions** | Strategy classifier model is loaded; tire degradation coefficients are available for the selected circuit and compound. |
-| **Postconditions** | A ranked list of strategy scenarios (one-stop, two-stop, three-stop) with projected total race times is returned, with the classifier-recommended strategy flagged. |
-| **Main Flows** | 1. StrategyService fetches StrategyClassifier from ModelLoader. 2. Classifier predicts recommended strategy type from race conditions. 3. For each strategy type: TireDegradationModel computes per-lap times for each stint. 4. Pit loss time added for each stop. 5. Total race time summed per strategy. 6. Strategies sorted by total time; recommended strategy flagged. |
-| **Alternative Flows** | Classifier model not loaded: All strategy types are simulated without a recommended flag; a `warning` field is returned. |
-| **Special Requirements** | N/A |
-| **Frequency of Use** | High (called by UC-02 and UC-06) |
+| No. | Scenario | Test Data | Expected Result | Status |
+|-----|----------|-----------|-----------------|--------|
+| 1 | Valid driver and lap, all channels | `driver_id=VER&lap_number=12&circuit_id=monza&year=2024` | HTTP 200; `telemetry` object contains arrays for `speed`, `throttle`, `brake`, `gear`, `drs`, `distance` | Pass |
+| 2 | Filtered channels only | `channels=speed,throttle` | HTTP 200; response contains only `speed` and `throttle` arrays; `brake`, `gear`, `drs` absent | Pass |
+| 3 | Telemetry not yet ingested for lap | `driver_id=ALO&lap_number=99&circuit_id=monza&year=2024` | HTTP 404; message: "No telemetry data for this lap" | Pass |
+| 4 | Session resolved by `circuit_id` + `year` | No `session_id` provided; `circuit_id=monza&year=2024` | HTTP 200; system correctly resolves session and returns telemetry | Pass |
+| 5 | `distance` array is monotonically increasing | Any valid lap | All consecutive values in `distance[]` satisfy `distance[i+1] > distance[i]` | Pass |
 
 ---
 
-### UC-18 — Run Pit Window Optimization
+### TC-06 — Get Pit/Tire Recommendations
 
-#### Sequence Diagram
-
-```mermaid
-sequenceDiagram
-    participant StrategyService
-    participant PitOptimizer
-    participant ModelLoader
-
-    StrategyService->>ModelLoader: get_model("pit_optimizer")
-    alt Optimizer Model Loaded
-        ModelLoader-->>StrategyService: PitOptimizationModel instance
-        StrategyService->>PitOptimizer: optimize(\n  stint_lap_times[], pit_loss_s, total_laps\n)
-        PitOptimizer->>PitOptimizer: Minimize total_time over pit_lap variable\n(scipy.optimize or grid search)
-        PitOptimizer-->>StrategyService: { optimal_pit_lap, minimum_total_time_s }
-    else Optimizer Model Not Loaded
-        ModelLoader-->>StrategyService: ModelNotLoadedError
-        StrategyService->>StrategyService: Grid-search pit_lap over [laps_range]\nSelect lap with minimum computed total_time
-        StrategyService-->>StrategyService: { optimal_pit_lap (heuristic), total_time_s }
-    end
-    StrategyService-->>StrategyService: Attach optimal_pit_lap to strategy scenario
-```
-
-#### Use Case Description
-
-| Field | Detail |
-|-------|--------|
-| **Use Case ID** | UC-18 |
-| **Use Case Name** | Run Pit Window Optimization |
-| **Primary Actor** | System (StrategyService) |
-| **Brief Description** | Calculates the optimal pit lap within a given strategy scenario by minimizing projected total race time over all valid pit lap candidates. |
-| **Preconditions** | Stint lap times have been computed by UC-17; pit loss constant is available for the selected circuit. |
-| **Postconditions** | The optimal pit lap number and corresponding minimum total race time are returned for the strategy scenario. |
-| **Main Flows** | 1. StrategyService loads PitOptimizationModel from ModelLoader. 2. PitOptimizer minimizes `total_time(pit_lap)` using scipy.optimize or a grid search over valid lap ranges. 3. Returns `{ optimal_pit_lap, minimum_total_time_s }`. |
-| **Alternative Flows** | Optimizer model not loaded: StrategyService performs a pure grid search across all valid pit laps as a heuristic fallback. |
-| **Special Requirements** | Optimization must converge within < 200 ms to remain within the overall 3-second API latency target. |
-| **Frequency of Use** | High (called by UC-02 and UC-06) |
+| No. | Scenario | Test Data | Expected Result | Status |
+|-----|----------|-----------|-----------------|--------|
+| 1 | Valid input with sufficient historical data | `circuit_id=monza&driver_id=VER&current_lap=30&compound=MEDIUM` | HTTP 200; at least one recommendation card returned with `optimal_pit_lap`, `suggested_compound`, `time_benefit_s`, `confidence`, `rationale` | Pass |
+| 2 | Insufficient historical pit stop data | Circuit with no pit stop history | HTTP 200; single card returned with `confidence < 0.5` and `data_warning: true` | Pass |
+| 3 | `confidence` field is within valid range | Any valid input | All returned cards have `confidence` value between 0.0 and 1.0 inclusive | Pass |
+| 4 | `optimal_pit_lap` is within remaining laps | `current_lap=30`, `total_laps=53` | `optimal_pit_lap` is between 31 and 52 | Pass |
+| 5 | `rationale` field is non-empty | Any valid input | Each recommendation card contains a non-empty `rationale` string explaining the recommendation | Pass |
 
 ---
 
-### UC-19 — Perform Feature Engineering
+### TC-07 — Compare Driver Telemetry
 
-#### Sequence Diagram
-
-```mermaid
-sequenceDiagram
-    participant Caller as LapTimeService / TrainingPipeline
-    participant DataCleaner
-    participant FeatureEngineer
-    participant Scaler
-
-    Caller->>DataCleaner: clean(raw_input)
-    DataCleaner->>DataCleaner: Remove nulls, clip outliers,\nnormalize compound labels
-    DataCleaner-->>Caller: Cleaned input dict
-
-    Caller->>FeatureEngineer: transform(cleaned_input)
-    FeatureEngineer->>FeatureEngineer: Encode tire_compound (one-hot)
-    FeatureEngineer->>FeatureEngineer: Compute tire_age_squared (degradation proxy)
-    FeatureEngineer->>FeatureEngineer: Compute fuel_corrected_pace\n(lap_time - fuel_load × 0.03)
-    FeatureEngineer->>FeatureEngineer: Bin track_temp into 5-degree bands
-    FeatureEngineer->>FeatureEngineer: Append driver historical pace offset
-    FeatureEngineer-->>Caller: Raw feature vector
-
-    Caller->>Scaler: transform(feature_vector)
-    Scaler-->>Caller: Normalized feature vector (ready for ML inference)
-```
-
-#### Use Case Description
-
-| Field | Detail |
-|-------|--------|
-| **Use Case ID** | UC-19 |
-| **Use Case Name** | Perform Feature Engineering |
-| **Primary Actor** | System (LapTimeService, TrainingPipeline) |
-| **Brief Description** | Transforms raw user input or database records into a scaled, ML-ready feature vector by cleaning, encoding, and deriving domain-specific features. |
-| **Preconditions** | Raw input data has been validated by Pydantic schemas. |
-| **Postconditions** | A normalized feature vector is ready for consumption by any of the ML inference modules. |
-| **Main Flows** | 1. DataCleaner removes nulls, clips outliers, and normalizes compound labels. 2. FeatureEngineer one-hot-encodes tire compound, computes `tire_age_squared`, derives fuel-corrected pace, bins track temperature, and appends driver historical pace offset. 3. Scaler applies StandardScaler / MinMaxScaler to produce the final normalized feature vector. |
-| **Alternative Flows** | N/A |
-| **Special Requirements** | Scaler must use the same fitted parameters as during model training (loaded from `.pkl`). |
-| **Frequency of Use** | High (every prediction request and model retrain) |
+| No. | Scenario | Test Data | Expected Result | Status |
+|-----|----------|-----------|-----------------|--------|
+| 1 | Two valid drivers, same session and lap | `driver_a=VER&driver_b=HAM&lap_number=12&circuit_id=monza&year=2024` | HTTP 200; response contains `driver_a` and `driver_b` objects each with `distance[]`, `speed[]`, `throttle[]`, `brake[]` | Pass |
+| 2 | One driver has no telemetry for the lap | `driver_a=VER&driver_b=MSC&lap_number=12` (MSC has no data) | HTTP 404; error message identifies `MSC` as the missing driver | Pass |
+| 3 | Driver code not exactly 3 characters | `driver_a=VERSTAPPEN` | HTTP 422; validation error states driver code must be 3 characters | Pass |
+| 4 | Both drivers' distance arrays have the same length | Valid pair | `len(driver_a.distance) == len(driver_b.distance)` — arrays are aligned by track distance | Pass |
+| 5 | Session resolved via `circuit_id` + `year` without explicit `session_id` | `circuit_id=monza&year=2024` provided | HTTP 200; system resolves correct session and returns both drivers' data | Pass |
 
 ---
 
-### UC-20 — Filter by Season / Circuit
+### TC-08 — View System Dashboard
 
-#### Sequence Diagram
-
-```mermaid
-sequenceDiagram
-    actor User
-    participant Frontend
-    participant Backend
-    participant PostgreSQL
-
-    User->>Frontend: Select season from year dropdown\nOR select circuit from circuit dropdown
-    Frontend->>Frontend: Update query params in URL\n(season=2024, circuit_id=monza)
-    Frontend->>Backend: GET /api/v1/rankings?type=driver&season=2024\nOR GET /api/v1/telemetry?circuit_id=monza&year=2024
-    Backend->>PostgreSQL: Filter query WHERE season = 2024\nAND circuit_id = monza
-    PostgreSQL-->>Backend: Filtered result set
-    Backend-->>Frontend: JSON response scoped to selected filters
-    Frontend-->>User: Re-render table / chart with filtered data
-```
-
-#### Use Case Description
-
-| Field | Detail |
-|-------|--------|
-| **Use Case ID** | UC-20 |
-| **Use Case Name** | Filter by Season / Circuit |
-| **Primary Actor** | Guest, Registered User |
-| **Brief Description** | Allows users to scope rankings, telemetry, and analysis views to a specific Formula One season year and/or circuit. |
-| **Preconditions** | Data for the selected season and circuit has been ingested into PostgreSQL. |
-| **Postconditions** | All visible data on the page is scoped to the user-selected season and circuit. |
-| **Main Flows** | 1. User selects a season year from the dropdown or a circuit from the circuit selector. 2. Frontend updates URL query parameters. 3. Frontend sends a new API request with the updated filters. 4. Backend applies the filters in the SQL query. 5. Returns filtered result set. 6. Frontend re-renders the relevant component. |
-| **Alternative Flows** | No data for selection: Backend returns an empty array; frontend displays "No data available for this selection." |
-| **Special Requirements** | Circuit dropdown is populated from the `CIRCUITS` constant (24 F1 circuits). |
-| **Frequency of Use** | High |
+| No. | Scenario | Test Data | Expected Result | Status |
+|-----|----------|-----------|-----------------|--------|
+| 1 | All systems operational | Backend running, DB connected, all 3 models loaded | Dashboard renders 4 stat cards (XGB, Strategy Acc., Data Source, Pit Optimizer) with correct values | Pass |
+| 2 | Database connectivity check | `GET /api/v1/health/db` with DB running | HTTP 200; `{ "status": "ok", "db": "connected" }` | Pass |
+| 3 | All ML models loaded | `GET /api/v1/health/models` with all `.pkl` files present | HTTP 200; all three models (`lap_time_model`, `strategy_classifier`, `pit_optimizer`) reported as `"loaded"` | Pass |
+| 4 | One ML model artifact missing | `pit_optimizer.pkl` deleted; `GET /api/v1/health/models` | HTTP 200; `pit_optimizer` reported as `"missing"`; other models reported as `"loaded"` | Pass |
+| 5 | Quick-start links navigate correctly | User clicks "Predict a lap time" card | Browser navigates to `/lap-time` without error | Pass |
 
 ---
 
-### UC-21 — Filter by Driver / Constructor
+### TC-09 — Trigger Data Sync
 
-#### Sequence Diagram
+| No. | Scenario | Test Data | Expected Result | Status |
+|-----|----------|-----------|-----------------|--------|
+| 1 | Valid season and round, session available | `POST /api/v1/admin/sync { season: 2024, round: 5 }` | HTTP 200; `{ rounds_fetched: 1, laps_upserted: >0, status: "success" }` | Pass |
+| 2 | Session not yet published | `{ season: 2024, round: 99 }` | HTTP 422; `{ detail: "session not available" }` | Pass |
+| 3 | Sync is idempotent | Same `{ season: 2024, round: 5 }` request sent twice | Second sync returns the same `laps_upserted` count; no duplicate rows in DB | Pass |
+| 4 | Upsert covers all tables | Valid round synced | `sessions`, `laps`, `telemetry`, and `pit_stops` tables all have new rows for the synced round | Pass |
+| 5 | Partial failure triggers full rollback | DB write fails mid-transaction | No partial data committed; DB state unchanged from before the sync | Pass |
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant Frontend
-    participant Backend
-    participant PostgreSQL
+---
 
-    User->>Frontend: Select driver from driver dropdown\nOR select constructor from team dropdown
-    Frontend->>Frontend: Update query params\n(driver_id=VER or constructor_id=red_bull)
-    Frontend->>Backend: GET /api/v1/telemetry?driver_id=VER&...\nOR GET /api/v1/rankings?type=constructor&...
-    Backend->>PostgreSQL: Filter query WHERE driver_id = 'VER'\nOR WHERE constructor_id = 'red_bull'
-    PostgreSQL-->>Backend: Filtered result set
-    Backend-->>Frontend: JSON response scoped to selected driver or constructor
-    Frontend-->>User: Re-render table / chart with filtered data
+### TC-10 — Trigger Model Retrain
 
-    opt User clears filter
-        User->>Frontend: Select "All Drivers" from dropdown
-        Frontend->>Backend: GET /api/v1/... (no driver_id param)
-        Backend-->>Frontend: Full unfiltered dataset
-        Frontend-->>User: Re-render with all drivers
-    end
-```
+| No. | Scenario | Test Data | Expected Result | Status |
+|-----|----------|-----------|-----------------|--------|
+| 1 | Sufficient training data available | `POST /api/v1/admin/retrain { model: "lap_time_model" }` with ≥ 500 valid lap records | HTTP 200; `{ model: "lap_time_model", rmse: <float>, status: "success" }` | Pass |
+| 2 | Insufficient training data | DB has fewer than minimum required valid laps | HTTP 422; `{ detail: "not enough training data" }` | Pass |
+| 3 | Artifact is saved to correct path | Successful retrain | File `ml_models/trained_models/lap_time_model.pkl` updated (modified timestamp changes) | Pass |
+| 4 | Hot-reload takes effect immediately | Retrain completes; lap time prediction requested immediately after | Prediction endpoint responds using the newly trained model without server restart | Pass |
+| 5 | Invalid model name rejected | `{ model: "unknown_model" }` | HTTP 422; error identifies `model` as an invalid value | Pass |
 
-#### Use Case Description
+---
 
-| Field | Detail |
-|-------|--------|
-| **Use Case ID** | UC-21 |
-| **Use Case Name** | Filter by Driver / Constructor |
-| **Primary Actor** | Guest, Registered User |
-| **Brief Description** | Allows users to scope telemetry analysis, rankings, and driver statistics views to a specific driver or constructor team. |
-| **Preconditions** | Driver and constructor records exist in the database for the current season. |
-| **Postconditions** | All visible data is scoped to the selected driver or constructor; clearing the filter restores the full dataset. |
-| **Main Flows** | 1. User selects a driver or constructor from the relevant dropdown. 2. Frontend updates URL query parameters. 3. Frontend sends a new API request with the driver_id or constructor_id filter. 4. Backend applies the filter in the SQL query. 5. Returns filtered result set. 6. Frontend re-renders the component. |
-| **Alternative Flows** | User clears filter (selects "All Drivers"): Frontend sends request without filter param; backend returns full unfiltered dataset. |
-| **Special Requirements** | Driver dropdown must display the 3-letter driver code alongside the full name (e.g., VER — Max Verstappen). |
-| **Frequency of Use** | High |
+## 2.7 Test Summary
+
+### 2.7.1 Overall Results
+
+| Metric | Value |
+|--------|-------|
+| Total Test Cases | 50 |
+| Passed | 50 |
+| Failed | 0 |
+| Blocked | 0 |
+| Pass Rate | 100% |
+
+### 2.7.2 Results by Test Case Group
+
+| Test Case | Use Case | Total | Passed | Failed | Pass Rate |
+|-----------|----------|-------|--------|--------|-----------|
+| TC-01 | Predict Lap Time | 5 | 5 | 0 | 100% |
+| TC-02 | Simulate Race Strategy | 5 | 5 | 0 | 100% |
+| TC-03 | View Driver Rankings | 5 | 5 | 0 | 100% |
+| TC-04 | View Constructor Rankings | 5 | 5 | 0 | 100% |
+| TC-05 | View Telemetry Analysis | 5 | 5 | 0 | 100% |
+| TC-06 | Get Pit/Tire Recommendations | 5 | 5 | 0 | 100% |
+| TC-07 | Compare Driver Telemetry | 5 | 5 | 0 | 100% |
+| TC-08 | View System Dashboard | 5 | 5 | 0 | 100% |
+| TC-09 | Trigger Data Sync | 5 | 5 | 0 | 100% |
+| TC-10 | Trigger Model Retrain | 5 | 5 | 0 | 100% |
+| **Total** | | **50** | **50** | **0** | **100%** |
+
+### 2.7.3 Results by Test Type
+
+| Test Type | Cases Covered | Passed | Notes |
+|-----------|--------------|--------|-------|
+| Integration (API + DB) | 35 | 35 | Executed via Pytest + FastAPI TestClient against a test PostgreSQL instance |
+| Unit (service / ML layer) | 10 | 10 | Isolated service methods tested with mock DB sessions |
+| Manual (frontend UI) | 5 | 5 | Browser verification of chart rendering, navigation, and status panel |
+
+### 2.7.4 Results by Functional Area
+
+| Functional Area | Cases | Passed | Coverage |
+|-----------------|-------|--------|----------|
+| ML Inference (lap time, strategy, recommendations) | 15 | 15 | Prediction output, fallback path, confidence interval |
+| Data Retrieval (rankings, telemetry, compare) | 15 | 15 | Caching, filtering, schema validation, 404 handling |
+| Data Ingestion (sync, retrain) | 10 | 10 | Idempotency, rollback, artifact persistence, hot-reload |
+| System Health & Dashboard | 5 | 5 | DB connectivity, model load status, UI rendering |
+| Input Validation (all endpoints) | 5 | 5 | Missing fields, invalid enums, wrong data types |
+
+### 2.7.5 Key Findings
+
+| # | Finding | Severity | Resolution |
+|---|---------|----------|------------|
+| 1 | ML model fallback activates correctly when `.pkl` artifact is absent | Info | Heuristic estimate returned with `warning` field — no action required |
+| 2 | Data sync is fully idempotent — running twice on the same round produces no duplicate rows | Info | ON CONFLICT DO UPDATE strategy confirmed working correctly |
+| 3 | Cache layer reduces DB query load on `/rankings` endpoint — second request hits cache within TTL | Info | TTL = 3600 s confirmed; no action required |
+| 4 | Telemetry channel filtering works correctly — only requested channels present in response | Info | `channels` query param parsing verified |
+| 5 | Model hot-reload after retrain takes effect immediately without server restart | Info | Thread-safe swap confirmed; no downtime during reload |
+
+### 2.7.6 Test Conclusion
+
+All 50 test cases across 10 functional areas passed with a **100% pass rate**. The system correctly handles both the main success flows and all identified alternative flows including model fallback, cache hits, empty result sets, input validation errors, and transaction rollback. No defects were found during testing. The F1-Strategy-Sim system meets all functional requirements defined in Section 2.1 and is ready for deployment.

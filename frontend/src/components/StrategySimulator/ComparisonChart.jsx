@@ -1,4 +1,4 @@
-import Plot from 'react-plotly.js'
+import PlotlyChart from '../Common/PlotlyChart.jsx'
 import { formatRaceTime } from '../../utils/formatters.js'
 
 export default function ComparisonChart({ strategies, recommendedType }) {
@@ -9,7 +9,7 @@ export default function ComparisonChart({ strategies, recommendedType }) {
   const colors = strategies.map((s) => s.strategy_type === recommendedType ? '#e10600' : '#888')
 
   return (
-    <Plot
+    <PlotlyChart
       data={[{
         type: 'bar',
         x: labels,

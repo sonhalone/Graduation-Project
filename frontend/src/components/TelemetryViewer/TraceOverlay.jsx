@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import Plot from 'react-plotly.js'
+import PlotlyChart from '../Common/PlotlyChart.jsx'
 import { DRIVER_CODES, TELEMETRY_CHANNELS } from '../../utils/constants.js'
 import Button from '../Common/Button.jsx'
 import { telemetryService } from '../../services/telemetryService.js'
@@ -54,7 +54,7 @@ export default function TraceOverlay({ circuitId, year, lapNumber }) {
       {error && <p style={{ color: 'var(--color-error)' }}>{error}</p>}
 
       {compareData && (
-        <Plot
+        <PlotlyChart
           data={[
             {
               type: 'scatter', mode: 'lines',

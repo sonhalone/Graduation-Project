@@ -1,4 +1,4 @@
-import Plot from 'react-plotly.js'
+import PlotlyChart from '../Common/PlotlyChart.jsx'
 import { formatLapTime } from '../../utils/formatters.js'
 
 export default function LapTimeChart({ result }) {
@@ -53,7 +53,7 @@ export default function LapTimeChart({ result }) {
   }
 
   return (
-    <Plot
+    <PlotlyChart
       data={data}
       layout={{
         title: { text: 'Predicted vs Historical Lap Times', font: { color: '#f0f0f0' } },

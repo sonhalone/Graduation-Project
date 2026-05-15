@@ -1,0 +1,231 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 610" width="980" height="610" font-family="Segoe UI, Arial, sans-serif">
+
+  <!-- Background -->
+  <rect width="980" height="610" fill="#f5f6fa" rx="16"/>
+
+  <!-- Title -->
+  <text x="490" y="33" text-anchor="middle" fill="#1a1a2e" font-size="16" font-weight="bold" letter-spacing="2">DATABASE DESIGN — F1-Strategy-Sim (PostgreSQL · 11 Tables · 3 Views)</text>
+  <line x1="60" y1="43" x2="920" y2="43" stroke="#e10600" stroke-width="2.5"/>
+
+  <!-- Legend -->
+  <rect x="680" y="50" width="10" height="10" rx="2" fill="#e65100"/>
+  <text x="694" y="60" fill="#444" font-size="9">PK  Primary Key</text>
+  <rect x="790" y="50" width="10" height="10" rx="2" fill="#1a5bbf"/>
+  <text x="804" y="60" fill="#444" font-size="9">FK  Foreign Key</text>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- ROW 1:  sessions | drivers | constructors                 -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+
+  <!-- sessions (x=330, y=56, w=205, h=108) -->
+  <rect x="330" y="56" width="205" height="108" rx="7" fill="#fff" stroke="#34a853" stroke-width="2"/>
+  <rect x="330" y="56" width="205" height="24" rx="7" fill="#34a853"/>
+  <rect x="330" y="68"  width="205" height="12" fill="#34a853"/>
+  <text x="432" y="73" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">sessions</text>
+  <text x="345" y="93"  font-size="9" fill="#e65100" font-weight="bold">PK</text><text x="363" y="93"  font-size="9" fill="#333"> id</text>
+  <text x="345" y="107" font-size="9" fill="#555">year, round_number</text>
+  <text x="345" y="120" font-size="9" fill="#555">circuit_id, circuit_name</text>
+  <text x="345" y="133" font-size="9" fill="#555">session_type (R/Q/FP…)</text>
+  <text x="345" y="146" font-size="9" fill="#555">total_laps, weather JSONB</text>
+
+  <!-- drivers (x=572, y=56, w=185, h=108) -->
+  <rect x="572" y="56" width="185" height="108" rx="7" fill="#fff" stroke="#4285f4" stroke-width="2"/>
+  <rect x="572" y="56" width="185" height="24" rx="7" fill="#4285f4"/>
+  <rect x="572" y="68"  width="185" height="12" fill="#4285f4"/>
+  <text x="664" y="73" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">drivers</text>
+  <text x="587" y="93"  font-size="9" fill="#e65100" font-weight="bold">PK</text><text x="605" y="93"  font-size="9" fill="#333"> id</text>
+  <text x="587" y="107" font-size="9" fill="#555">driver_code (VER/HAM…)</text>
+  <text x="587" y="120" font-size="9" fill="#555">full_name, nationality</text>
+  <text x="587" y="133" font-size="9" fill="#1a5bbf" font-weight="bold">FK</text><text x="605" y="133" font-size="9" fill="#555"> constructor_id</text>
+  <text x="587" y="146" font-size="9" fill="#555">date_of_birth, active</text>
+
+  <!-- constructors (x=800, y=56, w=160, h=94) -->
+  <rect x="800" y="56" width="160" height="94" rx="7" fill="#fff" stroke="#9c27b0" stroke-width="2"/>
+  <rect x="800" y="56" width="160" height="24" rx="7" fill="#9c27b0"/>
+  <rect x="800" y="68"  width="160" height="12" fill="#9c27b0"/>
+  <text x="880" y="73" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">constructors</text>
+  <text x="815" y="93"  font-size="9" fill="#e65100" font-weight="bold">PK</text><text x="833" y="93"  font-size="9" fill="#333"> id</text>
+  <text x="815" y="107" font-size="9" fill="#555">name (Red Bull Racing…)</text>
+  <text x="815" y="120" font-size="9" fill="#555">short_name, nationality</text>
+  <text x="815" y="133" font-size="9" fill="#555">active BOOLEAN</text>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- ROW 2:  laps | race_results | driver_standings | simulations -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+
+  <!-- laps (x=30, y=218, w=200, h=136) -->
+  <rect x="30" y="218" width="200" height="136" rx="7" fill="#fff" stroke="#34a853" stroke-width="2"/>
+  <rect x="30" y="218" width="200" height="24" rx="7" fill="#34a853"/>
+  <rect x="30" y="230"  width="200" height="12" fill="#34a853"/>
+  <text x="130" y="235" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">laps</text>
+  <text x="45" y="255"  font-size="9" fill="#e65100" font-weight="bold">PK</text><text x="63" y="255"  font-size="9" fill="#333"> id</text>
+  <text x="45" y="269"  font-size="9" fill="#1a5bbf" font-weight="bold">FK</text><text x="63" y="269"  font-size="9" fill="#555"> session_id</text>
+  <text x="45" y="283"  font-size="9" fill="#1a5bbf" font-weight="bold">FK</text><text x="63" y="283"  font-size="9" fill="#555"> driver_id</text>
+  <text x="45" y="297"  font-size="9" fill="#555">lap_number, lap_time_s</text>
+  <text x="45" y="311"  font-size="9" fill="#555">sector_1/2/3_s</text>
+  <text x="45" y="325"  font-size="9" fill="#555">tire_compound, tire_age_laps</text>
+  <text x="45" y="339"  font-size="9" fill="#555">fuel_load_kg, is_valid</text>
+
+  <!-- race_results (x=258, y=218, w=205, h=122) -->
+  <rect x="258" y="218" width="205" height="122" rx="7" fill="#fff" stroke="#4285f4" stroke-width="2"/>
+  <rect x="258" y="218" width="205" height="24" rx="7" fill="#4285f4"/>
+  <rect x="258" y="230"  width="205" height="12" fill="#4285f4"/>
+  <text x="360" y="235" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">race_results</text>
+  <text x="273" y="255"  font-size="9" fill="#e65100" font-weight="bold">PK</text><text x="291" y="255"  font-size="9" fill="#333"> id</text>
+  <text x="273" y="269"  font-size="9" fill="#1a5bbf" font-weight="bold">FK</text><text x="291" y="269"  font-size="9" fill="#555"> session_id</text>
+  <text x="273" y="283"  font-size="9" fill="#1a5bbf" font-weight="bold">FK</text><text x="291" y="283"  font-size="9" fill="#555"> driver_id, constructor_id</text>
+  <text x="273" y="297"  font-size="9" fill="#555">position, grid_position</text>
+  <text x="273" y="311"  font-size="9" fill="#555">points, laps_completed</text>
+  <text x="273" y="325"  font-size="9" fill="#555">status, fastest_lap_time_s</text>
+
+  <!-- driver_standings (x=498, y=218, w=190, h=108) -->
+  <rect x="498" y="218" width="190" height="108" rx="7" fill="#fff" stroke="#9c27b0" stroke-width="2"/>
+  <rect x="498" y="218" width="190" height="24" rx="7" fill="#9c27b0"/>
+  <rect x="498" y="230"  width="190" height="12" fill="#9c27b0"/>
+  <text x="593" y="235" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">driver_standings</text>
+  <text x="513" y="255"  font-size="9" fill="#e65100" font-weight="bold">PK</text><text x="531" y="255"  font-size="9" fill="#333"> id</text>
+  <text x="513" y="269"  font-size="9" fill="#1a5bbf" font-weight="bold">FK</text><text x="531" y="269"  font-size="9" fill="#555"> driver_id</text>
+  <text x="513" y="283"  font-size="9" fill="#555">year, round_number</text>
+  <text x="513" y="297"  font-size="9" fill="#555">position, points, wins</text>
+  <text x="513" y="311"  font-size="9" fill="#777">Jolpica API · 2000–2025</text>
+
+  <!-- simulations (x=724, y=218, w=196, h=122) -->
+  <rect x="724" y="218" width="196" height="122" rx="7" fill="#fff" stroke="#e10600" stroke-width="2"/>
+  <rect x="724" y="218" width="196" height="24" rx="7" fill="#e10600"/>
+  <rect x="724" y="230"  width="196" height="12" fill="#e10600"/>
+  <text x="822" y="235" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">simulations</text>
+  <text x="739" y="255"  font-size="9" fill="#e65100" font-weight="bold">PK</text><text x="757" y="255"  font-size="9" fill="#333"> id</text>
+  <text x="739" y="269"  font-size="9" fill="#1a5bbf" font-weight="bold">FK</text><text x="757" y="269"  font-size="9" fill="#555"> session_id (opt)</text>
+  <text x="739" y="283"  font-size="9" fill="#1a5bbf" font-weight="bold">FK</text><text x="757" y="283"  font-size="9" fill="#555"> driver_id (opt)</text>
+  <text x="739" y="297"  font-size="9" fill="#555">strategy_type</text>
+  <text x="739" y="311"  font-size="9" fill="#555">parameters JSONB</text>
+  <text x="739" y="325"  font-size="9" fill="#555">result JSONB</text>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- ROW 3: telemetry | pit_stops | qualifying_results | constructor_standings -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+
+  <!-- telemetry (x=30, y=400, w=194, h=108) -->
+  <rect x="30" y="400" width="194" height="108" rx="7" fill="#fff" stroke="#f9ab00" stroke-width="2"/>
+  <rect x="30" y="400" width="194" height="24" rx="7" fill="#f9ab00"/>
+  <rect x="30" y="412"  width="194" height="12" fill="#f9ab00"/>
+  <text x="127" y="417" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">telemetry</text>
+  <text x="45" y="437"  font-size="9" fill="#e65100" font-weight="bold">PK</text><text x="63" y="437"  font-size="9" fill="#333"> id (BIGSERIAL)</text>
+  <text x="45" y="451"  font-size="9" fill="#1a5bbf" font-weight="bold">FK</text><text x="63" y="451"  font-size="9" fill="#555"> lap_id</text>
+  <text x="45" y="465"  font-size="9" fill="#555">time_ms, distance_m</text>
+  <text x="45" y="479"  font-size="9" fill="#555">speed_kmh, throttle_pct</text>
+  <text x="45" y="493"  font-size="9" fill="#555">brake, gear, rpm, drs</text>
+
+  <!-- pit_stops (x=244, y=400, w=194, h=108) -->
+  <rect x="244" y="400" width="194" height="108" rx="7" fill="#fff" stroke="#e10600" stroke-width="2"/>
+  <rect x="244" y="400" width="194" height="24" rx="7" fill="#e10600"/>
+  <rect x="244" y="412"  width="194" height="12" fill="#e10600"/>
+  <text x="341" y="417" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">pit_stops</text>
+  <text x="259" y="437"  font-size="9" fill="#e65100" font-weight="bold">PK</text><text x="277" y="437"  font-size="9" fill="#333"> id</text>
+  <text x="259" y="451"  font-size="9" fill="#1a5bbf" font-weight="bold">FK</text><text x="277" y="451"  font-size="9" fill="#555"> session_id</text>
+  <text x="259" y="465"  font-size="9" fill="#1a5bbf" font-weight="bold">FK</text><text x="277" y="465"  font-size="9" fill="#555"> driver_id</text>
+  <text x="259" y="479"  font-size="9" fill="#555">lap_number, stop_duration_s</text>
+  <text x="259" y="493"  font-size="9" fill="#555">compound_in, compound_out</text>
+
+  <!-- qualifying_results (x=458, y=400, w=205, h=108) -->
+  <rect x="458" y="400" width="205" height="108" rx="7" fill="#fff" stroke="#4285f4" stroke-width="2"/>
+  <rect x="458" y="400" width="205" height="24" rx="7" fill="#4285f4"/>
+  <rect x="458" y="412"  width="205" height="12" fill="#4285f4"/>
+  <text x="560" y="417" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">qualifying_results</text>
+  <text x="473" y="437"  font-size="9" fill="#e65100" font-weight="bold">PK</text><text x="491" y="437"  font-size="9" fill="#333"> id</text>
+  <text x="473" y="451"  font-size="9" fill="#1a5bbf" font-weight="bold">FK</text><text x="491" y="451"  font-size="9" fill="#555"> session_id</text>
+  <text x="473" y="465"  font-size="9" fill="#1a5bbf" font-weight="bold">FK</text><text x="491" y="465"  font-size="9" fill="#555"> driver_id, constructor_id</text>
+  <text x="473" y="479"  font-size="9" fill="#555">position, q1_time_s</text>
+  <text x="473" y="493"  font-size="9" fill="#555">q2_time_s, q3_time_s</text>
+
+  <!-- constructor_standings (x=686, y=400, w=200, h=108) -->
+  <rect x="686" y="400" width="200" height="108" rx="7" fill="#fff" stroke="#9c27b0" stroke-width="2"/>
+  <rect x="686" y="400" width="200" height="24" rx="7" fill="#9c27b0"/>
+  <rect x="686" y="412"  width="200" height="12" fill="#9c27b0"/>
+  <text x="786" y="417" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">constructor_standings</text>
+  <text x="701" y="437"  font-size="9" fill="#e65100" font-weight="bold">PK</text><text x="719" y="437"  font-size="9" fill="#333"> id</text>
+  <text x="701" y="451"  font-size="9" fill="#1a5bbf" font-weight="bold">FK</text><text x="719" y="451"  font-size="9" fill="#555"> constructor_id</text>
+  <text x="701" y="465"  font-size="9" fill="#555">year, round_number</text>
+  <text x="701" y="479"  font-size="9" fill="#555">position, points, wins</text>
+  <text x="701" y="493"  font-size="9" fill="#777">Jolpica API · 2000–2025</text>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- VIEWS STRIP                                               -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <rect x="30" y="526" width="920" height="62" rx="10" fill="#e8f0fe" stroke="#4285f4" stroke-width="1.5" stroke-dasharray="6,3"/>
+  <text x="490" y="543" text-anchor="middle" font-size="10" font-weight="bold" fill="#1a5bbf" letter-spacing="1">ANALYTICAL VIEWS (used by ML pipeline &amp; API)</text>
+  <rect x="44"  y="550" width="272" height="28" rx="6" fill="#fff" stroke="#93baf9" stroke-width="1"/>
+  <text x="180" y="561" text-anchor="middle" font-size="9" font-weight="bold" fill="#1a5bbf">v_lap_summary</text>
+  <text x="180" y="573" text-anchor="middle" font-size="8" fill="#5588dd">Best/avg lap per driver per session → Rankings API</text>
+
+  <rect x="330" y="550" width="320" height="28" rx="6" fill="#fff" stroke="#93baf9" stroke-width="1"/>
+  <text x="490" y="561" text-anchor="middle" font-size="9" font-weight="bold" fill="#1a5bbf">v_tire_degradation</text>
+  <text x="490" y="573" text-anchor="middle" font-size="8" fill="#5588dd">Lap delta per tire age per compound → ML training data</text>
+
+  <rect x="664" y="550" width="272" height="28" rx="6" fill="#fff" stroke="#93baf9" stroke-width="1"/>
+  <text x="800" y="561" text-anchor="middle" font-size="9" font-weight="bold" fill="#1a5bbf">v_pit_stop_summary</text>
+  <text x="800" y="573" text-anchor="middle" font-size="8" fill="#5588dd">Joined pit data → Strategy &amp; Recommendations API</text>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- RELATIONSHIP LINES                                        -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+
+  <!-- constructors → drivers (FK constructor_id) -->
+  <line x1="800" y1="102" x2="757" y2="102" stroke="#9c27b0" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#r1)"/>
+
+  <!-- sessions → laps -->
+  <line x1="370" y1="164" x2="200" y2="240" stroke="#34a853" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#r2)"/>
+
+  <!-- sessions → race_results -->
+  <line x1="432" y1="164" x2="360" y2="218" stroke="#4285f4" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#r3)"/>
+
+  <!-- sessions → pit_stops -->
+  <line x1="390" y1="164" x2="320" y2="400" stroke="#e10600" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#r4)"/>
+
+  <!-- sessions → qualifying_results -->
+  <line x1="480" y1="164" x2="540" y2="400" stroke="#4285f4" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#r3)"/>
+
+  <!-- sessions → simulations -->
+  <line x1="535" y1="164" x2="790" y2="218" stroke="#e10600" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#r4)"/>
+
+  <!-- drivers → laps -->
+  <line x1="600" y1="164" x2="200" y2="270" stroke="#34a853" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#r2)"/>
+
+  <!-- drivers → race_results -->
+  <line x1="620" y1="164" x2="420" y2="230" stroke="#4285f4" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#r3)"/>
+
+  <!-- drivers → driver_standings -->
+  <line x1="664" y1="164" x2="620" y2="218" stroke="#9c27b0" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#r1)"/>
+
+  <!-- drivers → simulations -->
+  <line x1="720" y1="140" x2="790" y2="218" stroke="#e10600" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#r4)"/>
+
+  <!-- constructors → constructor_standings -->
+  <line x1="880" y1="150" x2="820" y2="400" stroke="#9c27b0" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#r1)"/>
+
+  <!-- drivers → pit_stops -->
+  <line x1="572" y1="164" x2="380" y2="400" stroke="#e10600" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#r4)"/>
+
+  <!-- laps → telemetry -->
+  <line x1="130" y1="354" x2="127" y2="400" stroke="#f9ab00" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#r5)"/>
+
+  <!-- ═══ MARKERS ═══ -->
+  <defs>
+    <marker id="r1" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L7,3 z" fill="#9c27b0"/>
+    </marker>
+    <marker id="r2" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L7,3 z" fill="#34a853"/>
+    </marker>
+    <marker id="r3" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L7,3 z" fill="#4285f4"/>
+    </marker>
+    <marker id="r4" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L7,3 z" fill="#e10600"/>
+    </marker>
+    <marker id="r5" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L7,3 z" fill="#f9ab00"/>
+    </marker>
+  </defs>
+
+</svg>

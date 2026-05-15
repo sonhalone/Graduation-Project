@@ -3,9 +3,8 @@ export const TIRE_COMPOUNDS = ['SOFT', 'MEDIUM', 'HARD', 'INTER', 'WET']
 export const STRATEGY_TYPES = ['ONE_STOP', 'TWO_STOP', 'THREE_STOP']
 
 export const RANKING_METRICS = [
-  { value: 'RACE_PACE', label: 'Race Pace' },
-  { value: 'QUALIFYING_PACE', label: 'Qualifying Pace' },
-  { value: 'CONSISTENCY', label: 'Consistency' },
+  { value: 'RACE_PACE', label: 'Race' },
+  { value: 'QUALIFYING_PACE', label: 'Qualifying' },
 ]
 
 export const TELEMETRY_CHANNELS = ['speed', 'throttle', 'brake', 'gear', 'rpm']
@@ -43,6 +42,6 @@ export const CIRCUITS = [
   { id: 'yas_marina', name: 'Yas Marina Circuit' },
 ]
 
-export const SEASONS = [2021, 2022, 2023, 2024]
+export const SEASONS = Array.from({ length: 26 }, (_, i) => 2025 - i) // 2025 → 2000
 
 export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'

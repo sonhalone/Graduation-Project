@@ -1,4 +1,4 @@
-import Plot from 'react-plotly.js'
+import PlotlyChart from '../Common/PlotlyChart.jsx'
 
 const CHANNEL_COLORS = {
   speed: '#e10600',
@@ -34,7 +34,7 @@ export default function TelemetryChart({ data }) {
   }))
 
   return (
-    <Plot
+    <PlotlyChart
       data={traces}
       layout={{
         title: { text: `${driver_id} — Lap ${lap_number} Telemetry`, font: { color: '#f0f0f0' } },
