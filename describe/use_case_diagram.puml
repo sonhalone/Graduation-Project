@@ -1,0 +1,63 @@
+@startuml Use Case Diagram - F1-Strategy-Sim
+
+left to right direction
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor White
+  BorderColor Black
+}
+
+actor "End User"     as EU
+actor "System Admin" as SA
+actor "FastF1 API"   as F1
+
+rectangle "F1-Strategy-Sim System" {
+
+  usecase "Predict Lap Time"                as UC1
+  usecase "Simulate Race Strategy"          as UC2
+  usecase "Compare Race Strategies"         as UC3
+  usecase "Get Pit Stop Recommendations"    as UC4
+  usecase "View Lap Telemetry"              as UC5
+  usecase "Compare Driver Telemetry"        as UC6
+  usecase "Browse Championship Rankings"    as UC7
+  usecase "View Driver / Constructor Stats" as UC8
+  usecase "Sync F1 Data from FastF1"        as UC9
+  usecase "Retrain ML Models"               as UC10
+  usecase "Setup Database"                  as UC11
+  usecase "Manage User Accounts"            as UC12
+
+}
+
+' --- External system provides data ---
+F1 ..> UC9
+
+' --- Use-case relationships ---
+' Compare Strategies is an optional extension of Simulate
+UC3 ..> UC2 : <<extends>>
+
+' Driver Telemetry overlay extends single-lap view
+UC6 ..> UC5 : <<extends>>
+
+' Detailed driver/team stats extend the rankings overview
+UC8 ..> UC7 : <<extends>>
+
+' Strategy simulation relies on lap time as input baseline
+UC2 ..> UC1 : <<includes>>
+
+' --- End User ---
+EU --> UC1
+EU --> UC2
+EU --> UC3
+EU --> UC4
+EU --> UC5
+EU --> UC6
+EU --> UC7
+EU --> UC8
+
+' --- System Admin ---
+SA --> UC9
+SA --> UC10
+SA --> UC11
+SA --> UC12
+
+@enduml
